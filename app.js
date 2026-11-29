@@ -15,6 +15,32 @@ const OLD_TAG = { 머리: 'head', 터치: 'touch', 음성: 'voice', 같이: 'tog
 const tkey = x => OLD_TAG[x] || x;
 
 const SEEDS = [];
+const FEAT = [
+  { id: 'f-stock', tpl: 'stock', genre: 'sim', pal: 1, tags: ['head', 'touch', 'voice'], engine: 'ui',
+    t: { ko: ['반지하 탈출 투자', '100만 원으로 30일 안에 한강 뷰까지'], en: ['Basement to Penthouse', 'Turn 1 million won into a river-view home in 30 days'], es: ['Del sótano al ático', 'Convierte 1 millón de wones en una casa con vista al río'], ja: ['半地下から一発逆転', '100万ウォンで30日以内に漢江ビューへ'] },
+    scene: 'A young Korean man in a hoodie sits in a tiny dim semi-basement room at night, laptop glowing with green rising stock charts reflected in his wide hopeful eyes, through the small high window you can see the glittering Han River skyline and luxury apartments far away, instant noodles and receipts on the desk, cinematic teal and gold lighting' },
+  { id: 'f-idol', tpl: 'idol', genre: 'grow', pal: 4, tags: ['head', 'touch', 'voice'], engine: 'ui',
+    t: { ko: ['D-100 데뷔 프로젝트', '연습생 4명을 100일 만에 데뷔 무대로'], en: ['D-100 Debut Project', 'Train 4 trainees to their debut stage in 100 days'], es: ['Proyecto Debut D-100', 'Entrena a 4 aprendices para su debut en 100 días'], ja: ['D-100 デビュープロジェクト', '練習生4人を100日でデビューへ'] },
+    scene: 'Four stylish K-pop trainees in matching streetwear practice a powerful dance move in a mirrored practice room late at night, sweat glistening, one of them looking at the mirror with fierce determination, a big D-100 countdown poster blurred on the wall, pink and violet stage lights spilling in' },
+  { id: 'f-tteok', tpl: 'tteok', genre: 'sim', pal: 2, tags: ['head', 'touch', 'voice'], engine: 'ui',
+    t: { ko: ['분식왕 떡볶이', '맵기와 토핑을 맞춰 3일 안에 맛집 등극'], en: ['Tteokbokki King', 'Nail every spice level and topping to become the top street food spot'], es: ['Rey del Tteokbokki', 'Acierta el picante y los toppings para ser el mejor puesto'], ja: ['トッポッキ王', '辛さとトッピングを合わせて3日で人気店へ'] },
+    scene: 'A cheerful young chef in a red apron lifts a huge steaming pan of glossy red tteokbokki at a busy Korean street food stall at night, a long line of excited customers and a famous food YouTuber filming, warm lantern light, rising steam and sauce bubbles' },
+  { id: 'f-race', tpl: 'race3d', genre: 'race', pal: 3, tags: ['head', 'touch'], engine: '3d', cfg: { sky: 'sunset', carColor: '#c4161c', goal: 3000 },
+    t: { ko: ['노을 고속도로', '노을 속 고속도로를 슈퍼카로 끝까지'], en: ['Sunset Highway', 'Drive a supercar to the end of the sunset highway'], es: ['Autopista al Atardecer', 'Conduce un superdeportivo hasta el final de la autopista'], ja: ['夕焼けハイウェイ', 'スーパーカーで夕焼けの高速道路を走り抜けろ'] },
+    scene: 'A glossy red supercar racing at full speed on an empty coastal highway at golden hour, low dramatic camera angle near the wheel, motion blur on the road, orange and pink sunset sky, lens flare, palm trees and ocean' },
+  { id: 'f-night', tpl: 'race3d', genre: 'race', pal: 5, tags: ['head', 'touch'], engine: '3d', cfg: { sky: 'night', carColor: '#1f6bff', goal: 4000, traffic: 1.3 },
+    t: { ko: ['심야 질주', '네온 불빛 아래 한밤의 고속도로 레이스'], en: ['Midnight Rush', 'A neon-lit highway race in the dead of night'], es: ['Carrera de Medianoche', 'Una carrera nocturna bajo luces de neón'], ja: ['ミッドナイトラッシュ', 'ネオンの下、真夜中のハイウェイレース'] },
+    scene: 'A sleek blue sports car weaving between trucks on a rain-wet city highway at midnight, neon signs and streetlights reflecting on the road, light trails, cinematic blue and magenta lighting, intense speed' },
+  { id: 'f-robot', tpl: 'run3d', genre: 'race', pal: 0, tags: ['head', 'touch'], engine: '3d', cfg: { hero: 'robot', sky: 'night', ground: 'city', color: '#5b8cff', speed: 1 },
+    t: { ko: ['새벽 배달 로봇', '잠든 도시를 달려 새벽 배송 완료'], en: ['Dawn Delivery Bot', 'Dash through the sleeping city to finish the dawn delivery'], es: ['Robot Repartidor', 'Corre por la ciudad dormida para entregar al amanecer'], ja: ['夜明けの配達ロボ', '眠る街を駆け抜けて早朝配達を完了せよ'] },
+    scene: 'A cute determined delivery robot carrying a glowing parcel sprints down a quiet city street just before dawn, leaping over a traffic cone, wet asphalt reflecting street lamps, sky turning from deep blue to soft orange behind tall buildings' },
+  { id: 'f-horse', tpl: 'run3d', genre: 'race', pal: 6, tags: ['head', 'touch'], engine: '3d', cfg: { hero: 'horse', sky: 'sunset', ground: 'grass', color: '#c8743a', speed: 1.05 },
+    t: { ko: ['초원의 질주', '노을 지는 초원을 달리는 야생마'], en: ['Wild Run', 'A wild horse racing across the sunset plains'], es: ['Galope Salvaje', 'Un caballo salvaje cruza la pradera al atardecer'], ja: ['草原の疾走', '夕焼けの草原を駆ける野生の馬'] },
+    scene: 'A powerful wild horse galloping across a golden grassland at sunset, mane flying, dust and golden light, low camera angle, distant mountains and dramatic clouds' },
+  { id: 'f-snow', tpl: 'run3d', genre: 'race', pal: 5, tags: ['head', 'touch'], engine: '3d', cfg: { hero: 'soldier', sky: 'day', ground: 'snow', color: '#3aa0ff', wall: '#2b6cb0', speed: 1.1 },
+    t: { ko: ['설산 탈출', '눈보라 치는 설산에서 끝까지 살아남기'], en: ['Snow Peak Escape', 'Survive the blizzard on the snowy mountain'], es: ['Escape de la Montaña', 'Sobrevive a la ventisca en la montaña nevada'], ja: ['雪山脱出', '吹雪の雪山を最後まで生き延びろ'] },
+    scene: 'A mountain rescuer in a bright winter jacket running through deep snow down a steep slope as an avalanche roars behind, pine trees, flying snow, cold blue light with a warm sunbeam breaking through clouds' }
+];
 const GENRES = ['all', 'grow', 'puzzle', 'race', 'sim'];
 
 const DEFAULT_PROFILE = { name: '', head: true, mouth: true, blink: false, mirror: false, flipV: false, sens: 1, speed: 1, reduceMotion: false };
@@ -53,13 +79,26 @@ function profileWords(p = profile) {
   return w;
 }
 
-function allGames() {
-  const mine = games.filter(g => !g.id.startsWith('seed-'));
-  const seeds = SEEDS.map(s => ({ ...s, ...(games.find(g => g.id === s.id) || {}), seed: true }));
-  return [...mine.map(g => ({ ...g, mine: true })), ...seeds].map(g => {
-    const tx = SEED_TEXT[g.id]?.[lang] || ((g.lang || 'ko') !== lang && g.tr?.[lang] ? [g.tr[lang].title, g.tr[lang].oneLine] : null);
-    return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: plays[g.id] || 0, fallback: coverSVG({ ...g, genre: gkey(g.genre) }), cover: g.seed ? 'games/covers/' + g.id + '.jpg' : (arts[g.id] && covers[g.id] ? covers[g.id] : coverSVG({ ...g, genre: gkey(g.genre) })) };
+let shared = [];
+let featCovers = load('ap-fcov', {});
+function featGames() {
+  return FEAT.map(f => {
+    const tx = f.t[lang] || f.t.ko;
+    return { id: f.id, feat: true, title: tx[0], oneLine: tx[1], genre: f.genre, pal: f.pal, tags: f.tags, plays: Math.max(plays[f.id] || 0, sharedPlays[f.id] || 0), cover: featCovers[f.id] || coverSVG({ id: f.id, title: tx[0], genre: f.genre }), fallback: coverSVG({ id: f.id, title: tx[0], genre: f.genre }) };
   });
+}
+let sharedPlays = {};
+let trMap = load('ap-tr', {});
+function allGames() {
+  const localIds = new Set(games.map(g => g.id));
+  const list = [...games.filter(g => !g.id.startsWith('seed-')).map(g => ({ ...g, mine: true })), ...shared.filter(g => !localIds.has(g.id))].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const user = list.map(g => {
+    const tr = trMap[g.id]?.[lang] || g.tr?.[lang];
+    const tx = (g.lang || 'ko') !== lang && tr ? [tr.title, tr.oneLine] : null;
+    const fbk = coverSVG({ ...g, genre: gkey(g.genre) });
+    return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: Math.max(plays[g.id] || 0, sharedPlays[g.id] || 0), fallback: fbk, cover: arts[g.id] && covers[g.id] ? covers[g.id] : g.cover || fbk };
+  });
+  return [...featGames(), ...user];
 }
 
 function hashN(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return Math.abs(h); }
@@ -122,7 +161,7 @@ function logoHtml(g) {
 function fmt(n) { try { return new Intl.NumberFormat(lang, { notation: 'compact' }).format(n || 0); } catch { return String(n || 0); } }
 
 function cardArt(g, mini) {
-  const [bg, ink] = PALETTE[g.pal ?? 0];
+  const [bg, ink] = PALETTE[(g.pal ?? 0) % PALETTE.length];
   const count = `<span class="cnt">${icon('eye')}${fmt(g.plays)}</span>`;
   const src = g.cover || '';
   const fb = g.fallback && g.fallback !== src ? ` onerror="this.onerror=null;this.src='${g.fallback.replace(/'/g, '%27')}'"` : '';
@@ -400,7 +439,7 @@ function finishGame(plan, idea, id, code, score, template, cfg) {
     save('ap-covers', covers);
     games = [g, ...games.filter(x => x.id !== g.id)];
     save('ap-games', games);
-    requestArt(g);
+    shareGame(g).then(() => requestArt(g));
     setStep(4, 'done');
     renderAll();
     return g;
@@ -420,16 +459,25 @@ function shrink(src, w, h, q) {
 }
 const artBusy = {};
 async function requestArt(g) {
-  if (!g || arts[g.id] || artBusy[g.id]) return;
+  if (!g || (g.feat ? featCovers[g.id] : arts[g.id]) || artBusy[g.id]) return;
   artBusy[g.id] = true;
   try {
     const plan = g.plan || { title: g.title, oneLine: g.oneLine, engine: g.template ? '3d' : 'ui', goal: g.idea || '' };
     const { img } = await api('art', { plan });
     if (!img) return;
+    if (g.feat) {
+      featCovers[g.id] = await shrink(img, 420, 560, .82);
+      save('ap-fcov', featCovers); renderAll();
+      const f = await fsInit();
+      if (f) { try { await f.F.setDoc(f.F.doc(f.db, 'feat', g.id), { img: await shrink(img, 360, 480, .8) }, { merge: true }); } catch {} }
+      return;
+    }
     arts[g.id] = await shrink(img, 540, 720, .82);
     covers[g.id] = await shrink(img, 420, 560, .84);
     try { save('ap-art4', arts); } catch {}
     save('ap-covers', covers); renderAll();
+    const f = await fsInit();
+    if (f) { try { await f.F.updateDoc(f.F.doc(f.db, 'games', g.id), { cover: await shrink(img, 300, 400, .76) }); } catch {} }
   } catch {} finally { artBusy[g.id] = false; }
 }
 
@@ -729,30 +777,35 @@ async function toggleFace(force) {
 let syncing = false;
 async function syncTitles() {
   if (syncing) return;
-  const need = games.filter(g => (g.lang || 'ko') !== lang && !g.tr?.[lang]);
+  const pool = [...games, ...shared.filter(x => !games.some(g => g.id === x.id))];
+  const need = pool.filter(g => !g.id.startsWith('seed-') && (g.lang || 'ko') !== lang && !trMap[g.id]?.[lang] && !g.tr?.[lang]).slice(0, 40);
   if (!need.length) return;
   syncing = true;
   try {
     const want = lang;
     const { items } = await api('titles', { items: need.map(g => ({ id: g.id, title: g.title, oneLine: g.oneLine })) });
-    (items || []).forEach(it => { const g = games.find(x => x.id === it.id); if (g && it.title) g.tr = { ...(g.tr || {}), [want]: { title: it.title, oneLine: it.oneLine || '' } }; });
-    save('ap-games', games);
+    (items || []).forEach(it => { if (it.id && it.title) trMap[it.id] = { ...(trMap[it.id] || {}), [want]: { title: it.title, oneLine: it.oneLine || '' } }; });
+    save('ap-tr', trMap);
     renderAll();
   } catch {} finally { syncing = false; }
 }
+const trCodes = {};
 async function openGame(g) {
   if (!g?.code) return;
   const base = games.find(x => x.id === g.id) || g;
-  if ((base.lang || 'ko') !== lang && !base.codes?.[lang]) {
+  const tk = base.id + ':' + lang;
+  if (base.codes?.[lang]) trCodes[tk] = base.codes[lang];
+  if ((base.lang || 'ko') !== lang && !trCodes[tk]) {
     openSheet(`<h3>${t('trT')}</h3><p class="d">${t('trD')}</p><div class="tr-bar"><i></i></div>`);
     try {
       const { code } = await api('translate', { code: base.code });
-      if (code && /<\/html>|<\/script>/i.test(code)) { base.codes = { ...(base.codes || {}), [lang]: code }; save('ap-games', games); }
+      if (code && /<\/html>|<\/script>/i.test(code)) { trCodes[tk] = code; if (games.includes(base)) { base.codes = { ...(base.codes || {}), [lang]: code }; save('ap-games', games); } }
     } catch {}
     closeSheet();
   }
-  const code = (base.lang || 'ko') !== lang && base.codes?.[lang] ? base.codes[lang] : base.code;
-  g = { ...base, code, title: base.tr?.[lang]?.title || base.title };
+  const code = (base.lang || 'ko') !== lang && trCodes[tk] ? trCodes[tk] : base.code;
+  g = { ...base, code, title: g.title || base.title };
+  sharedPlay(g);
   current = g;
   plays[g.id] = (plays[g.id] || 0) + 1;
   save('ap-plays', plays);
@@ -777,31 +830,29 @@ function closeGame() {
 }
 
 async function playById(id) {
+  const f = FEAT.find(x => x.id === id);
+  if (f) {
+    const fg = featGames().find(x => x.id === id);
+    const cfg = { title: fg.title, sub: fg.oneLine, ...(f.cfg || {}) };
+    const code = await tpl(f.tpl, cfg);
+    if (code) return openGame({ ...fg, code, lang, template: f.tpl, cfg });
+    return toast(t('loadFail'));
+  }
   const g = allGames().find(x => x.id === id);
   if (!g) return;
-  if (g.code) return openGame(games.find(x => x.id === id) || g);
-  const SEED_TPL = { 'seed-stock': 'stock', 'seed-idol': 'idol', 'seed-tteok': 'tteok' };
-  if (SEED_TPL[id]) {
-    const cfg = { title: g.title, sub: g.oneLine };
-    const code = await tpl(SEED_TPL[id], cfg);
-    if (code) {
-      const s = { ...SEEDS.find(x => x.id === id), title: g.title, oneLine: g.oneLine, code, template: null, cfg: null, plays: 0, createdAt: Date.now() };
-      games = [s, ...games.filter(x => x.id !== id)];
-      save('ap-games', games);
-      return openGame(s);
-    }
+  const local = games.find(x => x.id === id);
+  if (local?.code) return openGame(local);
+  if (g.shared) {
+    toast(t('loading'));
+    const fs = await fsInit();
+    try {
+      const d = fs && await fs.F.getDoc(fs.F.doc(fs.db, 'codes', id));
+      const code = d && d.exists() ? d.data().code : '';
+      if (code) return openGame({ ...g, code });
+    } catch {}
+    return toast(t('loadFail'));
   }
-  if (id === 'seed-race') {
-    const cfg = { title: g.title, sub: g.oneLine };
-    const code = await race3d(cfg);
-    if (code) {
-      const s = { ...SEEDS.find(x => x.id === id), title: g.title, oneLine: g.oneLine, code, template: 'race3d', cfg, plays: 0, createdAt: Date.now() };
-      games = [s, ...games.filter(x => x.id !== id)];
-      save('ap-games', games);
-      return openGame(s);
-    }
-  }
-  startCreate(g.idea, g.id);
+  if (g.idea) startCreate(g.idea, g.id);
 }
 
 function settingsHtml() {
@@ -939,14 +990,70 @@ async function doRemix(text) {
       code = (await api('fix', { code: g.code, problems: ['User request, apply it fully while keeping everything else working: ' + text] })).code;
     }
     if (!code) throw new Error('empty');
-    const ng = { ...g, code, cfg, template: g.template, title: (cfg && cfg.title) || g.title, oneLine: (cfg && cfg.sub) || g.oneLine, remixes: (g.remixes || 0) + 1 };
-    games = [ng, ...games.filter(x => x.id !== g.id)];
+    const nid = 'g-' + Date.now().toString(36);
+    const ng = { ...g, id: nid, feat: false, shared: false, codes: null, lang, createdAt: Date.now(), code, cfg, template: g.template, title: (cfg && cfg.title) || g.title, oneLine: (cfg && cfg.sub) || g.oneLine, remixes: (g.remixes || 0) + 1 };
+    if (arts[g.id]) { arts[nid] = arts[g.id]; covers[nid] = covers[g.id]; }
+    else if (g.feat && featCovers[g.id]) { arts[nid] = featCovers[g.id]; covers[nid] = featCovers[g.id]; }
+    try { save('ap-art4', arts); } catch {}
+    save('ap-covers', covers);
+    games = [ng, ...games];
     save('ap-games', games);
+    shareGame(ng);
     closeSheet(); toast(t('remixDone'));
     current = null; openGame(ng);
   } catch (e) {
     openSheet(`<h3>${t('remixFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
   } finally { remixing = false; }
+}
+
+let fbAppP = null, fsP = null;
+function fbApp() {
+  if (!fbAppP) fbAppP = import(FBV + 'firebase-app.js').then(m => m.getApps().length ? m.getApp() : m.initializeApp(FIREBASE));
+  return fbAppP;
+}
+function fsInit() {
+  if (!FIREBASE) return Promise.resolve(null);
+  if (!fsP) fsP = Promise.all([fbApp(), import(FBV + 'firebase-firestore.js')]).then(([app, F]) => ({ F, db: F.getFirestore(app) })).catch(e => { console.warn('firestore', e); fsP = null; return null; });
+  return fsP;
+}
+async function shareGame(g) {
+  if (!g || g.shared || !g.code || g.feat) return;
+  const f = await fsInit();
+  if (!f) return;
+  const { F, db } = f;
+  try {
+    await F.setDoc(F.doc(db, 'codes', g.id), { code: g.code });
+    const cover = arts[g.id] && covers[g.id] ? await shrink(covers[g.id], 300, 400, .76) : '';
+    await F.setDoc(F.doc(db, 'games', g.id), { title: String(g.title || '').slice(0, 60), oneLine: String(g.oneLine || '').slice(0, 160), genre: g.genre || 'etc', lang: g.lang || lang, idea: String(g.idea || '').slice(0, 400), template: g.template || null, cfg: g.cfg || null, cover, plays: plays[g.id] || 0, createdAt: g.createdAt || Date.now(), author: profile.user?.name || '' });
+    g.shared = true;
+    save('ap-games', games);
+  } catch (e) { console.warn('share', e); }
+}
+function sharedPlay(g) {
+  sharedPlays[g.id] = Math.max(sharedPlays[g.id] || 0, plays[g.id] || 0);
+  fsInit().then(f => {
+    if (!f) return;
+    const { F, db } = f;
+    if (FEAT.some(x => x.id === g.id)) return F.setDoc(F.doc(db, 'feat', g.id), { plays: F.increment(1) }, { merge: true }).catch(() => {});
+    if (g.shared || shared.some(x => x.id === g.id)) return F.updateDoc(F.doc(db, 'games', g.id), { plays: F.increment(1) }).catch(() => {});
+  });
+}
+async function loadShared() {
+  const f = await fsInit();
+  if (!f) return;
+  const { F, db } = f;
+  try {
+    const snap = await F.getDocs(F.query(F.collection(db, 'games'), F.orderBy('createdAt', 'desc'), F.limit(120)));
+    shared = snap.docs.map(d => ({ id: d.id, ...d.data(), shared: true }));
+    shared.forEach(g => { sharedPlays[g.id] = g.plays || 0; });
+    const fc = await F.getDocs(F.collection(db, 'feat'));
+    fc.docs.forEach(d => { const x = d.data(); if (x.img) featCovers[d.id] = x.img; if (x.plays) sharedPlays[d.id] = x.plays; });
+    save('ap-fcov', featCovers);
+    renderAll();
+  } catch (e) { console.warn('load', e); }
+  syncTitles();
+  for (const g of games.filter(x => !x.shared && x.code && !x.id.startsWith('seed-'))) await shareGame(g);
+  for (const ft of FEAT) if (!featCovers[ft.id]) { const fg = featGames().find(x => x.id === ft.id); await requestArt({ id: ft.id, feat: true, plan: { title: fg.title, oneLine: fg.oneLine, scene: ft.scene, engine: ft.engine } }); }
 }
 
 function openAuth() { go('me'); $('#auth').classList.remove('hidden'); fbInit(); }
@@ -957,9 +1064,9 @@ let fb = null;
 async function fbInit() {
   if (fb || !FIREBASE) return fb;
   try {
-    const { initializeApp } = await import(FBV + 'firebase-app.js');
+    const app = await fbApp();
     const A = await import(FBV + 'firebase-auth.js');
-    const auth = A.getAuth(initializeApp(FIREBASE));
+    const auth = A.getAuth(app);
     try { await A.setPersistence(auth, A.browserLocalPersistence); } catch {}
     fb = { A, auth };
     A.onAuthStateChanged(auth, u => {
@@ -1158,7 +1265,7 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('mousedown', () => { if (!profile.handsFree) navClear(); });
 
-if (FIREBASE) fbInit();
+if (FIREBASE) { fbInit(); loadShared(); }
 if (profile.user && !profile.user.uid) { profile.user = null; save('ap-profile', profile); }
 renderAll();
 go('home');

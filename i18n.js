@@ -30,6 +30,7 @@ export const SEED_TEXT = {
 
 export const T = {
   ko: {
+    loading: '불러오는 중…', loadFail: '게임을 불러오지 못했어요. 잠시 후 다시 해 주세요',
     trT: '게임을 한국어로 바꾸는 중', trD: '게임 안의 글을 전부 번역하고 있어요. 한 번만 하면 다음부터는 바로 열려요.',
     coachHeadS: '손을 쓰기 어려운 분', coachVoiceS: '눈이 불편하거나, 말로 하는 게 편한 분', coachHandS: '화면을 누를 수 있는 분 · 카메라 꺼짐',
     coachVNavT: '말로 앱을 움직여요', coachVNavD: '"홈", "발견", "만들기", "같이하기", "내 정보"라고 말하면 그 탭으로 가요. "다음", "이전"으로 버튼을 옮기고 "선택"이라고 말하면 눌러요. 고른 버튼은 소리로 읽어 줘요.',
@@ -102,6 +103,7 @@ export const T = {
     inviteText: 'Nod에서 같이 게임 만들자! 말 한마디로 게임이 만들어지고, 고개로도 할 수 있어'
   },
   en: {
+    loading: 'Loading…', loadFail: 'Could not load the game. Please try again soon',
     trT: 'Translating this game to English', trD: 'Translating every text inside the game. Next time it opens right away.',
     coachHeadS: 'If using your hands is hard', coachVoiceS: 'If seeing is hard, or talking is easier', coachHandS: 'If you can tap the screen · camera off',
     coachVNavT: 'Move around by talking', coachVNavD: 'Say "home", "find", "make", "together" or "profile" to go there. Say "next" or "back" to move between buttons and "select" to press. The chosen button is read out loud.',
@@ -174,6 +176,7 @@ export const T = {
     inviteText: "Let's make games together on Nod! Say one sentence and it becomes a game, and you can even play with your head"
   },
   es: {
+    loading: 'Cargando…', loadFail: 'No se pudo cargar el juego. Inténtalo de nuevo',
     trT: 'Traduciendo el juego al español', trD: 'Estamos traduciendo todo el texto del juego. La próxima vez se abre al instante.',
     coachHeadS: 'Si te cuesta usar las manos', coachVoiceS: 'Si te cuesta ver o prefieres hablar', coachHandS: 'Si puedes tocar la pantalla · cámara apagada',
     coachVNavT: 'Muévete hablando', coachVNavD: 'Di "inicio", "explorar", "crear", "juntos" o "perfil" para ir allí. Di "siguiente" o "anterior" para moverte y "elegir" para pulsar. El botón elegido se lee en voz alta.',
@@ -246,6 +249,7 @@ export const T = {
     inviteText: '¡Hagamos juegos juntos en Nod! Dices una frase y se vuelve un juego, y hasta puedes jugar con la cabeza'
   },
   ja: {
+    loading: '読み込み中…', loadFail: 'ゲームを読み込めませんでした。少ししてからもう一度',
     trT: 'ゲームを日本語に翻訳中', trD: 'ゲーム内の文字をすべて翻訳しています。次からはすぐに開きます。',
     coachHeadS: '手を使うのが難しい方', coachVoiceS: '目が不自由な方・話す方が楽な方', coachHandS: '画面をタップできる方・カメラはオフ',
     coachVNavT: '声でアプリを動かす', coachVNavD: '「ホーム」「見つける」「作る」「一緒に」「マイページ」と言うとそのタブへ。「次」「前」でボタンを移動し、「決定」で押します。選んだボタンは読み上げます。',
