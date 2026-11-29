@@ -636,6 +636,7 @@ function navSelect() {
 function nav(type, key) {
   if (type === 'up') { if (navRep && navRep.key === key) { clearInterval(navRep.id); navRep = null; } return; }
   if (key === ' ' || key === 'Space' || key === 'Enter') {
+    if (coachOn() && performance.now() - cAt < 1500) return;
     if (coachOn() && COACH[ci].wait && !(navEl && navEl.closest('#coCard'))) return coachNext();
     return navSelect();
   }
@@ -674,9 +675,9 @@ const CSTEP = {
 const FLOWS = { head: ['Hi', 'Tabs', 'Move', 'Press', 'Voice', 'Go'], voice: ['Hi', 'VNav', 'Voice', 'Go'], hand: ['Hi', 'Hand', 'Go'] };
 let COACH = FLOWS.head.map(k => CSTEP[k]);
 function setFlow(f) { COACH = FLOWS[f].map(k => CSTEP[k]); }
-let ci = 0, cCount = 0;
+let ci = 0, cCount = 0, cAt = 0;
 function coachShow(i) {
-  ci = i; cCount = 0;
+  ci = i; cCount = 0; cAt = performance.now();
   const st = COACH[i];
   $('#coach').classList.remove('hidden');
   if (st.k === 'Go' || st.k === 'Voice' || st.k === 'Move') go('home');
@@ -716,6 +717,7 @@ function coachEnd(toMake) {
 }
 function coachEvent(type) {
   if (!coachOn() || COACH[ci].wait !== type) return;
+  if (performance.now() - cAt < 1200) return;
   if (++cCount >= (COACH[ci].need || 1)) { const at = ci; setTimeout(() => { if (ci === at && coachOn()) coachNext(); }, 900); }
 }
 $('#listen').addEventListener('click', () => endDict(true));
