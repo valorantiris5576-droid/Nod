@@ -138,7 +138,7 @@ export class FaceControl {
     const sens = this.p.sens || 1;
     const dy = (this.sy - this.base.yaw) * (this.p.mirror ? -1 : 1);
     const dp = (this.sp - this.base.pitch) * (this.p.flipV ? -1 : 1);
-    const th = 0.11 / sens, tv = 0.06 / sens;
+    const th = 0.1 / sens, tv = 0.045 / sens;
     const thOut = th * 0.5, tvOut = tv * 0.5;
     let h = this.h, vv = this.v;
     if (this.p.head) {
@@ -171,7 +171,7 @@ export class FaceControl {
       }
     } else {
       if (!this.activeAt) this.activeAt = now;
-      if (adapt && now - this.activeAt > 1200) {
+      if (adapt && now - this.activeAt > 5000) {
         this.base = { yaw: this.sy, pitch: this.sp };
         this.release();
         this.activeAt = 0;

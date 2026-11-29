@@ -607,6 +607,19 @@ function navStep(key) {
     return;
   }
   const main = navScope() === 'main';
+  if (main && (key === 'ArrowLeft' || key === 'ArrowRight') && navEl && document.contains(navEl)) {
+    const a = navEl.getBoundingClientRect(), dir = key === 'ArrowRight' ? 1 : -1;
+    let best = null, bd = Infinity;
+    navItems().forEach(el => {
+      if (el === navEl) return;
+      const r = el.getBoundingClientRect();
+      const overlap = Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top);
+      if (overlap < Math.min(a.height, r.height) * 0.5) return;
+      const d = (r.left + r.width / 2 - (a.left + a.width / 2)) * dir;
+      if (d > 4 && d < bd) { bd = d; best = el; }
+    });
+    if (best) { navSet(best); return coachEvent('move'); }
+  }
   if (main && (key === 'ArrowLeft' || key === 'ArrowRight')) {
     const i = TABS.indexOf($('.sc.on').dataset.s);
     go(TABS[(i + (key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length]);
@@ -646,7 +659,7 @@ function navSelect() {
   setTimeout(() => { if (!navItems().includes(navEl)) { navClear(); navSet(navItems()[0]); } }, 400);
 }
 function nav(type, key) {
-  if (type === 'up') { if (navRep && navRep.key === key) { clearInterval(navRep.id); navRep = null; } return; }
+  if (type === 'up') { if (navRep && navRep.key === key) { clearTimeout(navRep.t); clearInterval(navRep.id); navRep = null; } return; }
   if (key === ' ' || key === 'Space' || key === 'Enter') {
     if (coachOn() && performance.now() - cAt < 1500) return;
     if (coachOn() && COACH[ci].wait && !(navEl && navEl.closest('#coCard'))) return coachNext();
@@ -654,6 +667,11 @@ function nav(type, key) {
   }
   if (!/^Arrow/.test(key)) return;
   navStep(key);
+  if (type === 'down' && (key === 'ArrowUp' || key === 'ArrowDown')) {
+    if (navRep) { clearTimeout(navRep.t); clearInterval(navRep.id); }
+    navRep = { key, n: 0 };
+    navRep.t = setTimeout(() => { if (!navRep || navRep.key !== key) return; navRep.id = setInterval(() => { if (!navRep || ++navRep.n > 8) { if (navRep) clearInterval(navRep.id); return; } navStep(key); }, 550); }, 800);
+  }
 }
 let hb = [];
 function openIdeas(step) {
