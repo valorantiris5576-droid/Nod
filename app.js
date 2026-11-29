@@ -1,5 +1,6 @@
 import { FaceControl } from './face.js';
 import { T, LANGS, SPEECH, SEED_TEXT } from './i18n.js';
+import { FIREBASE } from './auth-config.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -109,6 +110,7 @@ function renderMe() {
   $('#pName').textContent = pname();
   $('#pId').textContent = isGuest() ? t('guestCardT') : '@' + profile.user.name.replace(/\s+/g, '').toLowerCase();
   $('#guestBox').style.display = isGuest() ? '' : 'none';
+  const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : '<svg class="i ic32"><use href="#i-user"/></svg>';
   $('#logoutBtn').style.display = isGuest() ? 'none' : '';
   $('#langN').textContent = (LANGS.find(([k]) => k === lang) || LANGS[0])[1];
   $('#mineN').textContent = games.filter(g => !g.id.startsWith('seed-')).length;
@@ -353,7 +355,7 @@ async function requestArt(g) {
     const { img } = await api('art', { plan });
     if (!img) return;
     arts[g.id] = await shrink(img, 540, 960, .8);
-    covers[g.id] = await shrink(img, 360, 360, .8);
+    covers[g.id] = await shrink(img, 480, 320, .82);
     try { save('ap-art2', arts); } catch {}
     save('ap-covers', covers); renderAll();
   } catch {} finally { artBusy[g.id] = false; }
@@ -562,12 +564,86 @@ async function doRemix(text) {
   } finally { remixing = false; }
 }
 
-function openAuth() { go('me'); $('#auth').classList.remove('hidden'); }
+function openAuth() { go('me'); $('#auth').classList.remove('hidden'); fbInit(); }
 function closeAuth() { $('#auth').classList.add('hidden'); }
-function askNick(prov) {
+
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let fb = null;
+async function fbInit() {
+  if (fb || !FIREBASE) return fb;
+  try {
+    const { initializeApp } = await import(FBV + 'firebase-app.js');
+    const A = await import(FBV + 'firebase-auth.js');
+    const auth = A.getAuth(initializeApp(FIREBASE));
+    try { await A.setPersistence(auth, A.browserLocalPersistence); } catch {}
+    fb = { A, auth };
+    A.onAuthStateChanged(auth, u => {
+      if (u) {
+        profile.user = { uid: u.uid, name: u.displayName || (u.email || '').split('@')[0] || t('player'), email: u.email || '', photo: u.photoURL || '', provider: (u.providerData[0] || {}).providerId || 'password' };
+        save('ap-profile', profile); renderAll();
+        if (!u.displayName) askNick();
+      } else if (profile.user) { profile.user = null; save('ap-profile', profile); renderAll(); }
+    });
+    A.getRedirectResult(auth).catch(() => {});
+  } catch (e) { fb = null; toast(t('authErr') + (e.message || '')); }
+  return fb;
+}
+function authMsg(e) {
+  const c = (e && e.code) || '';
+  if (/popup-closed|cancelled-popup/.test(c)) return '';
+  if (/wrong-password|invalid-credential|invalid-login/.test(c)) return t('authWrong');
+  if (/email-already-in-use/.test(c)) return t('authWrong');
+  if (/weak-password/.test(c)) return t('authWeak');
+  if (/invalid-email/.test(c)) return t('authEmailBad');
+  if (/unauthorized-domain/.test(c)) return t('authDomain');
+  if (/network/.test(c)) return t('authNet');
+  return t('authErr') + c.replace('auth/', '');
+}
+async function loginWith(prov) {
+  if (!FIREBASE) { toast(t('authNotReady')); return; }
+  const f = await fbInit(); if (!f) return;
+  if (prov === 'google') {
+    const p = new f.A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+    try { await f.A.signInWithPopup(f.auth, p); closeAuth(); toast(t('welcome', pname())); }
+    catch (e) {
+      if (/popup-blocked|operation-not-supported/.test(e.code || '')) { try { await f.A.signInWithRedirect(f.auth, p); } catch (e2) { toast(authMsg(e2)); } return; }
+      const m = authMsg(e); if (m) toast(m);
+    }
+    return;
+  }
+  if (prov === 'email') return emailSheet();
+}
+function emailSheet() {
   closeAuth();
-  openSheet(`<h3>${t('nickT')}</h3><input id="nick" maxlength="12" placeholder="${esc(t('nickPh'))}" style="width:100%;height:52px;border-radius:14px;border:1px solid #444441;background:#1c1c1a;color:#fff;font:inherit;font-size:17px;padding:0 14px;margin:12px 0"><div class="two"><button class="b bo" id="nickGo">${t('startBtn')}</button></div>`);
-  const go2 = () => { const n = ($('#nick').value || '').trim(); if (n.length < 2) { $('#nick').focus(); return; } profile.user = { name: n.slice(0, 12), provider: prov, at: Date.now() }; save('ap-profile', profile); closeSheet(); renderAll(); toast(t('welcome', n)); };
+  openSheet(`<h3>${t('emailGo')}</h3><p class="d">${t('emailD')}</p>
+  <input id="em" type="email" autocomplete="email" placeholder="email@example.com" class="fld">
+  <input id="pw" type="password" autocomplete="current-password" placeholder="${esc(t('pwPh'))}" class="fld">
+  <p class="d" id="emErr" style="color:#ff8a8a;min-height:20px"></p>
+  <div class="two"><button class="b bg" id="emNew">${t('signUp')}</button><button class="b bo" id="emGo">${t('signIn')}</button></div>`);
+  const run = async create => {
+    const em = $('#em').value.trim(), pw = $('#pw').value;
+    $('#emErr').textContent = '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $('#emErr').textContent = t('authEmailBad'); return; }
+    if (pw.length < 6) { $('#emErr').textContent = t('authWeak'); return; }
+    const f = await fbInit(); if (!f) return;
+    try {
+      if (create) await f.A.createUserWithEmailAndPassword(f.auth, em, pw);
+      else await f.A.signInWithEmailAndPassword(f.auth, em, pw);
+      closeSheet(); if (f.auth.currentUser?.displayName) toast(t('welcome', pname()));
+    } catch (e) { $('#emErr').textContent = authMsg(e) || t('authErr'); }
+  };
+  $('#emGo').onclick = () => run(false);
+  $('#emNew').onclick = () => run(true);
+  setTimeout(() => $('#em').focus(), 100);
+}
+function askNick() {
+  openSheet(`<h3>${t('nickT')}</h3><input id="nick" maxlength="12" placeholder="${esc(t('nickPh'))}" class="fld"><div class="two"><button class="b bo" id="nickGo">${t('startBtn')}</button></div>`);
+  const go2 = async () => {
+    const n = ($('#nick').value || '').trim(); if (n.length < 2) { $('#nick').focus(); return; }
+    if (fb && fb.auth.currentUser) { try { await fb.A.updateProfile(fb.auth.currentUser, { displayName: n.slice(0, 12) }); } catch {} }
+    if (profile.user) profile.user.name = n.slice(0, 12);
+    save('ap-profile', profile); closeSheet(); renderAll(); toast(t('welcome', n));
+  };
   $('#nickGo').onclick = go2;
   $('#nick').onkeydown = e => { if (e.key === 'Enter') go2(); };
   setTimeout(() => $('#nick').focus(), 100);
@@ -618,8 +694,8 @@ document.addEventListener('click', async e => {
   if (b.classList.contains('soon') || b.id === 'quick' || b.id === 'roomMake' || b.id === 'roomCode') return toast(t('roomSoon'));
   if (b.id === 'login' || b.id === 'login2' || b.id === 'login3') return openAuth();
   if (b.id === 'authClose') return closeAuth();
-  if (b.dataset.prov) return askNick(b.dataset.prov);
-  if (b.id === 'logoutBtn') { profile.user = null; save('ap-profile', profile); renderAll(); return toast(t('loggedOut')); }
+  if (b.dataset.prov) return loginWith(b.dataset.prov);
+  if (b.id === 'logoutBtn') { if (fb) { try { await fb.A.signOut(fb.auth); } catch {} } profile.user = null; save('ap-profile', profile); renderAll(); return toast(t('loggedOut')); }
   if (b.id === 'invite' || b.id === 'shareProfile') { if (isGuest()) { toast(t('needLogin')); return go('me'); } return openInvite(); }
   if (b.id === 'openLang') return openLang();
   if (b.dataset.lang) { lang = b.dataset.lang; save('ap-lang', lang); closeSheet(); return renderAll(); }
@@ -633,7 +709,7 @@ document.addEventListener('click', async e => {
   if (b.id === 'editName' && isGuest()) return openAuth();
   if (b.id === 'editName') {
     const n = window.prompt(t('nameAsk'), pname());
-    if (n && n.trim()) { profile.user.name = n.trim().slice(0, 12); save('ap-profile', profile); renderMe(); }
+    if (n && n.trim()) { profile.user.name = n.trim().slice(0, 12); if (fb && fb.auth.currentUser) fb.A.updateProfile(fb.auth.currentUser, { displayName: profile.user.name }).catch(() => {}); save('ap-profile', profile); renderMe(); }
     return;
   }
   if (b.id === 'pBack') return closeGame();
@@ -668,6 +744,8 @@ $('#sheetBg').addEventListener('click', e => { if (e.target.id === 'sheetBg') cl
 $('#idea').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); startCreate($('#idea').value); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#auth').classList.contains('hidden')) return closeAuth(); if (e.target && e.target.id === 'remixText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doRemix(e.target.value); return; } if (e.key === 'Escape') { if (!$('#sheetBg').classList.contains('hidden')) closeSheet(); else if (current) closeGame(); } });
 
+if (FIREBASE) fbInit();
+if (profile.user && !profile.user.uid) { profile.user = null; save('ap-profile', profile); }
 renderAll();
 go('home');
 (async () => { for (const g of games.filter(x => !x.id.startsWith('seed-') && !arts[x.id]).slice(0, 4)) await requestArt(g); })();

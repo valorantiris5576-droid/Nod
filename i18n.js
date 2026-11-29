@@ -74,6 +74,7 @@ export const T = {
     fitGuestT: '로그인하면 골라 드려요', fitGuestD: '내 조작 방법과 플레이 기록을 보고, 나한테 딱 맞는 게임만 모아 드려요', friendsNoneT: '아직 친구가 없어요', friendsNoneD: '친구를 초대하면 여기에서 같이 할 수 있어요',
     voiceA: '음성 조작', voiceOn: '음성 조작 켜짐 · "왼쪽", "오른쪽", "선택"이라고 말해요', voiceOff: '음성 조작 꺼짐',
     kakaoGo: '카카오로 계속하기', emailGo: '이메일로 계속하기', authT: '말하면 게임이 되고,\n고개로 플레이해요',
+    emailD: '처음이면 가입하기, 이미 계정이 있으면 로그인', pwPh: '비밀번호 (6자 이상)', signIn: '로그인', signUp: '가입하기', authWrong: '이메일이나 비밀번호가 맞지 않아요', authWeak: '비밀번호는 6자 이상이어야 해요', authEmailBad: '이메일 주소를 확인해 주세요', authDomain: '이 주소는 로그인 허용 목록에 없어요 (Firebase 승인된 도메인 확인)', authNet: '인터넷 연결을 확인해 주세요', authErr: '로그인 오류: ', authNotReady: '로그인 설정을 마무리하는 중이에요',
     langT: '언어 선택', player: '플레이어',
     inviteTitle: '친구 초대하기', inviteD: '보내고 싶은 방법을 골라요', inviteShare: '카톡·앱으로 보내기', inviteSms: '문자로 보내기', inviteCopy: '링크 복사',
     inviteText: 'Nod에서 같이 게임 만들자! 말 한마디로 게임이 만들어지고, 고개로도 할 수 있어'
@@ -123,6 +124,7 @@ export const T = {
     fitGuestT: 'Log in for picks', fitGuestD: 'We look at how you play and collect only the games that fit you', friendsNoneT: 'No friends yet', friendsNoneD: 'Invite a friend to play together here',
     voiceA: 'Voice control', voiceOn: 'Voice control on · say "left", "right", "select"', voiceOff: 'Voice control off',
     kakaoGo: 'Continue with Kakao', emailGo: 'Continue with Email', authT: 'Say it, it becomes a game.\nPlay it with a nod.',
+    emailD: 'New here? Sign up. Have an account? Sign in.', pwPh: 'Password (6+ characters)', signIn: 'Sign in', signUp: 'Sign up', authWrong: 'Email or password is incorrect', authWeak: 'Password must be at least 6 characters', authEmailBad: 'Please check your email address', authDomain: 'This site is not on the allowed domain list yet', authNet: 'Please check your connection', authErr: 'Login error: ', authNotReady: 'Login is being set up',
     langT: 'Choose language', player: 'Player',
     inviteTitle: 'Invite friends', inviteD: 'Pick how you want to send it', inviteShare: 'Send with an app', inviteSms: 'Send by text', inviteCopy: 'Copy link',
     inviteText: "Let's make games together on Nod! Say one sentence and it becomes a game, and you can even play with your head"
@@ -172,6 +174,7 @@ export const T = {
     fitGuestT: 'Inicia sesión para ver sugerencias', fitGuestD: 'Miramos cómo juegas y reunimos solo los juegos para ti', friendsNoneT: 'Aún no tienes amigos', friendsNoneD: 'Invita a alguien para jugar juntos aquí',
     voiceA: 'Control por voz', voiceOn: 'Voz activada · di "izquierda", "derecha", "elegir"', voiceOff: 'Voz desactivada',
     kakaoGo: 'Continuar con Kakao', emailGo: 'Continuar con correo', authT: 'Dilo y se vuelve un juego.\nJuégalo con la cabeza.',
+    emailD: '¿Nuevo? Regístrate. ¿Ya tienes cuenta? Inicia sesión.', pwPh: 'Contraseña (6+ caracteres)', signIn: 'Entrar', signUp: 'Registrarse', authWrong: 'Correo o contraseña incorrectos', authWeak: 'La contraseña necesita 6 caracteres o más', authEmailBad: 'Revisa tu correo', authDomain: 'Este sitio aún no está permitido', authNet: 'Revisa tu conexión', authErr: 'Error de inicio: ', authNotReady: 'Estamos configurando el inicio de sesión',
     langT: 'Elegir idioma', player: 'Jugador',
     inviteTitle: 'Invitar amigos', inviteD: 'Elige cómo enviarlo', inviteShare: 'Enviar con una app', inviteSms: 'Enviar por SMS', inviteCopy: 'Copiar enlace',
     inviteText: '¡Hagamos juegos juntos en Nod! Dices una frase y se vuelve un juego, y hasta puedes jugar con la cabeza'
@@ -221,6 +224,7 @@ export const T = {
     fitGuestT: 'ログインするとおすすめします', fitGuestD: '遊び方を見て、あなたにぴったりのゲームだけを集めます', friendsNoneT: 'まだ友だちがいません', friendsNoneD: '友だちを招待するとここで一緒に遊べます',
     voiceA: '音声操作', voiceOn: '音声操作オン ·「左」「右」「決定」と言ってね', voiceOff: '音声操作オフ',
     kakaoGo: 'カカオで続ける', emailGo: 'メールで続ける', authT: '話せばゲームになる。\nうなずいて遊ぼう。',
+    emailD: 'はじめてなら登録、アカウントがあればログイン', pwPh: 'パスワード（6文字以上）', signIn: 'ログイン', signUp: '登録する', authWrong: 'メールかパスワードが違います', authWeak: 'パスワードは6文字以上です', authEmailBad: 'メールアドレスを確認してください', authDomain: 'このサイトはまだ許可されていません', authNet: '接続を確認してください', authErr: 'ログインエラー: ', authNotReady: 'ログインを設定中です',
     langT: '言語を選ぶ', player: 'プレイヤー',
     inviteTitle: '友だちを招待', inviteD: '送り方を選んでください', inviteShare: 'アプリで送る', inviteSms: 'SMSで送る', inviteCopy: 'リンクをコピー',
     inviteText: 'Nodで一緒にゲームを作ろう！ひとこと話すとゲームになって、頭でも遊べるよ'
