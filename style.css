@@ -334,3 +334,16 @@ html, body { background: #06060a; font-family: "Pretendard Variable", Pretendard
 .lx { font-size: 22px; font-weight: 800; color: #FFD25A; min-height: 64px; margin: 14px 0 8px; line-height: 1.4; }
 .ld { font-size: 14px; color: #b8b2c6; }
 .cam p { font-size: 11px !important; line-height: 1.25; padding: 3px 4px; min-height: 0; }
+
+.co-cam { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; font-weight: 700; color: #b8b2c6; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.co-cam::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #8d8b98; flex: 0 0 auto; animation: pulse 1s infinite; }
+.co-cam.ok { color: #9ef0b5; background: rgba(46,160,90,.15); }
+.co-cam.ok::before { background: #3ddc84; animation: none; }
+.co-cam.no { color: #ffc9a8; background: rgba(255,122,69,.12); }
+.co-cam.no::before { background: #ff7a45; animation: none; }
+
+.co-b.co-ch { justify-content: flex-start; text-align: left; height: auto; min-height: 60px; padding: 10px 16px; gap: 12px; }
+.co-ch .i { width: 24px; height: 24px; }
+.co-ch span { display: flex; flex-direction: column; gap: 2px; }
+.co-ch b { font-size: 16px; font-weight: 800; }
+.co-ch small { font-size: 12px; font-weight: 600; opacity: .75; }

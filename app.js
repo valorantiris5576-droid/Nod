@@ -475,6 +475,7 @@ async function startCreate(idea, id, auto) {
 }
 
 let face = null;
+let camFailed = false;
 let appNav = false, navEl = null, navRep = null;
 const shown = id => !$(id).classList.contains('hidden');
 function sendKey(type, key) {
@@ -631,11 +632,12 @@ function coachShow(i) {
   const btns = st.choose
     ? `<button class="co-b main" data-coach="head"><svg class="i"><use href="#i-face"/></svg>${t('coachHead')}</button><button class="co-b" data-coach="voice"><svg class="i"><use href="#i-mic"/></svg>${t('coachVoice')}</button><button class="co-b" data-coach="hand"><svg class="i"><use href="#i-hand"/></svg>${t('coachHand')}</button>`
     : `<button class="co-b main" data-coach="next">${st.last ? t('coachDone') : t('coachNext')}</button>${st.last ? '' : `<button class="co-skip" data-coach="skip">${t('coachSkip')}</button>`}`;
-  $('#coCard').innerHTML = `<div class="co-dots">${dots}</div><p class="co-t">${t('coach' + st.k + 'T')}</p><p class="co-d">${t('coach' + st.k + 'D')}</p><div class="co-btns">${btns}</div>`;
+  const cam = st.choose ? `<p class="co-cam ${face?.on ? 'ok' : ''}" id="coCam">${face?.on ? t('camOk') : camFailed ? t('camNo') : t('camWait')}</p>` : '';
+  $('#coCard').innerHTML = `<div class="co-dots">${dots}</div><p class="co-t">${t('coach' + st.k + 'T')}</p><p class="co-d">${t('coach' + st.k + 'D')}</p>${cam}<div class="co-btns">${btns}</div>`;
   setTimeout(coachPlace, 80);
   if (!st.wait) setTimeout(() => navSet($('#coCard .co-b')), 120);
   else navClear();
-  if (profile.speak && window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t('coach' + st.k + 'T') + '. ' + t('coach' + st.k + 'D')); u.lang = SPEECH[lang] || 'ko-KR'; speechSynthesis.speak(u); }
+  if ((profile.speak || i === 0) && window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t('coach' + st.k + 'T') + '. ' + t('coach' + st.k + 'D')); u.lang = SPEECH[lang] || 'ko-KR'; speechSynthesis.speak(u); }
 }
 function coachPlace() {
   if (!coachOn()) return;
@@ -697,12 +699,15 @@ async function toggleFace(force) {
   $('#pFace').classList.add('active');
   face = face || new FaceControl(sendKey, s => {
     $('#camText').textContent = s.hold > 0.05 ? t('hfHold') : s.text;
+    const cc = $('#coCam'); if (cc && /준비|←|→|↑|↓|입|·/.test(s.text)) { cc.textContent = t('camOk'); cc.className = 'co-cam ok'; }
     $('#cam').style.setProperty('--hold', s.hold || 0);
     $('#cam').classList.toggle('holding', s.hold > 0.05);
   });
   try { await face.start($('#camVideo'), profile); }
   catch (e) {
-    toast(t('camFail') + (e.name === 'NotAllowedError' ? t('camPerm') : e.message));
+    camFailed = true;
+    const cc = $('#coCam'); if (cc) { cc.textContent = t('camNo'); cc.className = 'co-cam no'; }
+    else toast(t('camFail') + (e.name === 'NotAllowedError' ? t('camPerm') : e.message));
     toggleFace(false);
   }
 }
@@ -918,7 +923,8 @@ document.addEventListener('click', async e => {
     const c = b.dataset.coach;
     if (c === 'skip') return coachEnd(false);
     if (c === 'head') { await setHandsFree(true); return coachNext(); }
-    if (c === 'voice') { await setVoice(true, true); return coachShow(4); }
+    if (c === 'voice') { if (!profile.handsFree) toggleFace(false); await setVoice(true, true); return coachShow(4); }
+    if (c === 'hand' && ci === 0 && !profile.handsFree) toggleFace(false);
     return coachNext();
   }
   if (b.dataset.hbpick) { hb.push(b.dataset.hbpick); return openIdeas(true); }
@@ -980,5 +986,9 @@ renderAll();
 go('home');
 if (profile.handsFree || /[?&]hf=1\b/.test(location.search)) setHandsFree(true);
 if (profile.voice) setVoice(true, true);
-if (!load('ap-coach', false)) setTimeout(() => coachShow(0), 500);
+if (!load('ap-coach', false)) {
+  if (!profile.head) profile.head = true;
+  if (!profile.mouth && !profile.blink) profile.mouth = true;
+  setTimeout(() => { coachShow(0); toggleFace(true); }, 400);
+}
 (async () => { for (const g of games.filter(x => !x.id.startsWith('seed-') && !arts[x.id]).slice(0, 4)) await requestArt(g); })();

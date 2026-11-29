@@ -32,7 +32,7 @@ export const T = {
   ko: {
     heroEye: 'AI 게임 메이커', heroT: '말하면,\n게임이 돼요', heroD: '손, 고개, 목소리 중 편한 걸로. 누구나 만들고 누구나 플레이해요.', heroVoice: '말로 만들기', heroPick: '골라서 만들기', heroType: '글로 쓰기',
     homeEmptyT: '아직 게임이 하나도 없어요', homeEmptyD: '첫 번째 게임의 주인공이 되어 보세요. 1분이면 충분해요.', homeEmptyB: '첫 게임 만들기',
-    coachHiT: 'Nod에 온 걸 환영해요', coachHiD: '이 앱은 손이 없어도, 말을 못 해도 전부 쓸 수 있어요. 어떻게 쓸지 골라 주세요.', coachHead: '고개와 입으로 쓰기', coachVoice: '목소리로 쓰기', coachHand: '손으로 쓰기',
+    coachHiT: 'Nod에 온 걸 환영해요', coachHiD: '손이 없어도, 말을 못 해도 전부 쓸 수 있어요. 어떻게 쓸지 고개를 위아래로 움직여 고르고, 입을 벌리거나 클릭해 주세요.', camWait: '카메라 켜는 중…', camOk: '얼굴을 찾았어요. 고개와 입으로 고를 수 있어요', camNo: '카메라를 허용하면 손 없이 쓸 수 있어요. 지금은 클릭으로 골라 주세요', coachHead: '고개와 입으로 쓰기', coachVoice: '목소리로 쓰기', coachHand: '손으로 쓰기',
     coachTabsT: '고개를 옆으로 돌려 보세요', coachTabsD: '오른쪽으로 돌리면 홈 → 발견 → 만들기 → 같이하기 → 내 정보 순서로 넘어가요. 왼쪽은 반대예요.',
     coachMoveT: '고개를 위아래로 움직여 보세요', coachMoveD: '노란 테두리가 버튼을 하나씩 옮겨 다녀요. 내리면 다음, 올리면 이전이에요. 화면도 같이 따라가요.',
     coachPressT: '입을 벌리면 눌러요', coachPressD: '노란 테두리가 있는 버튼이 눌려요. 입을 1초 동안 벌리고 있으면 뒤로 가기예요. 입이 어려우면 설정에서 두 번 깜빡이기로 바꿀 수 있어요.',
@@ -100,7 +100,7 @@ export const T = {
   en: {
     heroEye: 'AI GAME MAKER', heroT: 'Say it.\nPlay it.', heroD: 'Use your hands, head or voice. Anyone can make it, anyone can play it.', heroVoice: 'Make by voice', heroPick: 'Pick and make', heroType: 'Type it',
     homeEmptyT: 'No games yet', homeEmptyD: 'Be the first to make one. It takes about a minute.', homeEmptyB: 'Make my first game',
-    coachHiT: 'Welcome to Nod', coachHiD: 'You can use everything here without hands or speech. How do you want to use it?', coachHead: 'Head and mouth', coachVoice: 'Voice', coachHand: 'Hands',
+    coachHiT: 'Welcome to Nod', coachHiD: 'You can use everything without hands or speech. Move your head up and down to choose, then open your mouth or click.', camWait: 'Turning on the camera…', camOk: 'Face found. You can choose with your head and mouth', camNo: 'Allow the camera to use Nod hands-free. For now, click to choose', coachHead: 'Head and mouth', coachVoice: 'Voice', coachHand: 'Hands',
     coachTabsT: 'Turn your head to the side', coachTabsD: 'Turn right to go Home → Find → Make → Together → Me. Turn left to go back.',
     coachMoveT: 'Move your head up and down', coachMoveD: 'The yellow outline moves from button to button. Down is next, up is back. The screen follows.',
     coachPressT: 'Open your mouth to press', coachPressD: 'The button with the yellow outline gets pressed. Keep your mouth open for 1 second to go back. You can switch to double blink in settings.',
@@ -168,7 +168,7 @@ export const T = {
   es: {
     heroEye: 'CREADOR DE JUEGOS CON IA', heroT: 'Dilo.\nJuégalo.', heroD: 'Con las manos, la cabeza o la voz. Todos pueden crear y jugar.', heroVoice: 'Crear con la voz', heroPick: 'Elegir y crear', heroType: 'Escribir',
     homeEmptyT: 'Todavía no hay juegos', homeEmptyD: 'Crea el primero. Solo toma un minuto.', homeEmptyB: 'Crear mi primer juego',
-    coachHiT: 'Bienvenido a Nod', coachHiD: 'Puedes usar todo sin manos y sin hablar. ¿Cómo quieres usarlo?', coachHead: 'Cabeza y boca', coachVoice: 'Voz', coachHand: 'Manos',
+    coachHiT: 'Bienvenido a Nod', coachHiD: 'Puedes usar todo sin manos y sin hablar. Mueve la cabeza arriba y abajo para elegir y abre la boca o haz clic.', camWait: 'Encendiendo la cámara…', camOk: 'Cara encontrada. Puedes elegir con la cabeza y la boca', camNo: 'Permite la cámara para usar Nod sin manos. Por ahora, haz clic', coachHead: 'Cabeza y boca', coachVoice: 'Voz', coachHand: 'Manos',
     coachTabsT: 'Gira la cabeza a un lado', coachTabsD: 'A la derecha: Inicio → Explorar → Crear → Juntos → Yo. A la izquierda vuelves.',
     coachMoveT: 'Mueve la cabeza arriba y abajo', coachMoveD: 'El borde amarillo pasa de botón en botón. Abajo es siguiente, arriba es anterior.',
     coachPressT: 'Abre la boca para pulsar', coachPressD: 'Se pulsa el botón con borde amarillo. Mantén la boca abierta 1 segundo para volver. En ajustes puedes usar doble parpadeo.',
@@ -236,7 +236,7 @@ export const T = {
   ja: {
     heroEye: 'AIゲームメーカー', heroT: '話せば、\nゲームになる', heroD: '手でも、頭でも、声でも。だれでも作れて、だれでも遊べる。', heroVoice: '声で作る', heroPick: '選んで作る', heroType: '文字で書く',
     homeEmptyT: 'まだゲームがありません', homeEmptyD: '最初のゲームを作ってみよう。1分で作れます。', homeEmptyB: '最初のゲームを作る',
-    coachHiT: 'Nodへようこそ', coachHiD: '手がなくても、話せなくても全部使えます。使い方を選んでください。', coachHead: '頭と口で使う', coachVoice: '声で使う', coachHand: '手で使う',
+    coachHiT: 'Nodへようこそ', coachHiD: '手がなくても、話せなくても全部使えます。頭を上下に動かして選び、口を開けるかクリックしてください。', camWait: 'カメラを起動中…', camOk: '顔を見つけました。頭と口で選べます', camNo: 'カメラを許可すると手を使わずに使えます。今はクリックで選んでください', coachHead: '頭と口で使う', coachVoice: '声で使う', coachHand: '手で使う',
     coachTabsT: '頭を横に向けてみて', coachTabsD: '右に向けると ホーム → 見つける → 作る → 一緒に → マイページ の順に進みます。左は逆です。',
     coachMoveT: '頭を上下に動かしてみて', coachMoveD: '黄色い枠がボタンを一つずつ移動します。下で次、上で前です。',
     coachPressT: '口を開けると押せます', coachPressD: '黄色い枠のボタンが押されます。口を1秒開けたままにすると戻ります。設定で2回まばたきにも変えられます。',
