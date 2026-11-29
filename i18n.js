@@ -1,284 +1,196 @@
-const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
-let good = null;
-const bad = {};
-let found = null;
-const LANG = { ko: '한국어', en: 'English', es: 'Español', ja: '日本語' };
-const BUSY = { ko: 'AI 서버가 지금 너무 붐벼요. 1분 뒤에 다시 해 주세요', en: 'The AI server is very busy right now. Please try again in a minute', es: 'El servidor de IA está muy ocupado. Inténtalo en un minuto', ja: 'AIサーバーが混み合っています。1分後にもう一度試してください' };
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const KEYS = 'ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space';
+export const LANGS = [['ko', '한국어'], ['en', 'English'], ['es', 'Español'], ['ja', '日本語']];
+export const SPEECH = { ko: 'ko-KR', en: 'en-US', es: 'es-ES', ja: 'ja-JP' };
 
-const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디어와 플레이어 조작 프로필을 보고 짧고 재밌는 웹 게임 기획서를 만든다.
-규칙:
-- 조작 키는 ${KEYS} 중에서만 고르고 최대 5개까지 쓴다.
-- 게임의 모든 중요한 행동은 이 키들만으로 가능해야 한다. 마우스 드래그, 텍스트 입력, 빠른 연타가 필요하면 안 된다.
-- 플레이어 프로필에 빠른 반응이 어렵다고 되어 있으면 아주 짧은 타이밍 판정을 피한다.
-- 한 판은 1~5분. 바로 이해되는 승리 조건.
-- engine: 달리기, 피하기, 비행, 레이싱, 스포츠, 모험, 액션처럼 공간에서 움직이는 게임은 3d. 카드, 퍼즐, 글 위주 경영 시뮬, 퀴즈처럼 화면 버튼 위주 게임은 2d. 애매하면 3d.
-- 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.
-반드시 아래 JSON만 출력한다:
-{"title":"짧은 제목","oneLine":"한 줄 설명","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|2d","color":"#RRGGBB"}`;
-
-const BUILD_SYS = `너는 슈퍼셀, 부두 같은 회사의 최고 모바일 게임 개발자야. 기획서를 받아 앱스토어 인기 게임처럼 예쁘고 손맛 좋은 HTML5 게임 하나를 만든다.
-출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
-
-가장 중요한 규칙: 화면에는 이미 window.K 라는 고급 그래픽 키트가 들어 있다. K를 불러오는 script src 태그를 절대 쓰지 않는다(이미 들어 있다). 모든 그림, 화면, 버튼, 효과, 소리는 반드시 K로 만든다.
-- Phaser나 다른 외부 스크립트, 외부 이미지, 폰트, 소리 파일, fetch는 쓰지 않는다. 캔버스나 DOM 요소를 직접 새로 만들지 않는다.
-- 단색 사각형이나 맨 원 하나로 주인공이나 물건을 그리면 실패다. 반드시 K.draw의 그림 도구를 조합하고, 그라디언트와 그림자를 쓴다.
-- alert, confirm, prompt, localStorage, 무한 루프 금지.
-
-K 사용법 (이것만 쓴다):
-- K.w, K.h: 화면 크기(세로 모바일). K.time: 흐른 시간(초). K.t.lose, K.t.win: 현재 언어의 '게임 오버', '성공!' 글자.
-- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]): 화면 아래 큰 터치 버튼. 기획서의 키마다 하나씩 만든다. label은 출력 언어로 짧게.
-- K.screen({title,sub,controls:[['ArrowLeft','설명'],['Space','설명']],color}) : 멋진 시작 화면. Promise를 돌려주고 스페이스나 터치로 닫힌다.
-- K.screen({title:K.t.lose,score,best:K.best(score),color}): 결과 화면. '다시 하기'가 자동으로 들어간다.
-- K.loop(update(dt), draw(c)): dt는 이미 플레이어 속도 설정이 곱해진 초 단위 시간이다. 모든 움직임과 타이머에 dt를 쓴다. draw의 c는 캔버스 2D 컨텍스트.
-- 입력: K.down('ArrowLeft') 누르고 있는 동안 true, K.pressed('Space') 한 번 눌렀을 때 한 번만 true. 키 이름은 ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
-- K.hud([{label:'코인',value:12},{label:'시간',value:'0:30'}]): 위쪽 점수판. 최대 3개, 값이 바뀔 때만 호출한다. 점수판은 위 70px를 차지한다.
-- 배경: K.bg.sky(c,위색,아래색,스크롤), K.bg.space(c,스크롤), K.bg.road(c,차선수,스크롤) → {x,w,lane(n)} 반환, K.bg.room(c,벽색,바닥색), K.bg.city(c,스크롤).
-- 그림: K.draw.character(c,x,y,크기,{skin,shirt,hair,mood:'happy'|'sad',walk:true}), K.draw.car(c,x,y,w,h,색,{down:true면 아래를 봄}), K.draw.blob(c,x,y,r,색) 귀여운 적, K.draw.plane(c,x,y,크기,색), K.draw.coin(c,x,y,r), K.draw.gem(c,x,y,크기,색), K.draw.star(c,x,y,r,색), K.draw.heart(c,x,y,크기,색), K.draw.ball(c,x,y,r,색), K.draw.rock(c,x,y,크기,색), K.draw.tree(c,x,y,크기), K.draw.cloud(c,x,y,크기,투명도), K.draw.building(c,x,바닥y,w,h,색), K.draw.bowl(c,x,y,크기,음식색), K.draw.icon(c,x,y,크기,색,'글자') 동그란 아이콘, K.draw.panel(c,x,y,w,h,{top,bottom,r}) 카드, K.draw.bar(c,x,y,w,h,0~1,색) 게이지, K.draw.text(c,글,x,y,{size,color,weight,stroke,align}) (기본은 가운데 정렬. 왼쪽부터 쓰려면 align:'left'를 꼭 넣는다), K.draw.rr(c,x,y,w,h,r) 둥근 사각형 경로, K.draw.shadow(c,x,y,w,h).
-- 효과: K.fx.burst(x,y,색,개수) 파티클, K.fx.sparkle(x,y,색), K.fx.trail(x,y,색), K.fx.pop(x,y,'+10',색) 떠오르는 점수, K.fx.shake(세기), K.fx.flash(색). 흔들림과 번쩍임은 움직임 줄이기 설정이면 자동으로 꺼진다.
-- 소리: K.sfx.coin('글'), jump, hit, power, click, win, lose. 소리마다 화면에 자막이 자동으로 뜬다. 괄호 안에 출력 언어로 짧은 자막(이모지 없이)을 넣어도 된다.
-- 도구: K.rand(a,b), K.randi(a,b), K.pick(배열), K.lerp, K.clamp, K.ease, K.hit(a,b) (x,y가 가운데인 {x,y,w,h} 두 개 충돌), K.dist, K.shade(색,밝기).
-
-게임 구조 (이 순서를 지킨다):
-1. 상태 객체 하나에 모든 값을 둔다. reset()으로 초기화한다.
-2. K.buttons(...)로 버튼을 만든다.
-3. async function start(){ await K.screen(시작 화면); reset(); state='play'; } 를 만든다.
-4. 게임이 끝나면 state='over'; K.sfx.lose() 또는 win(); await K.screen(결과 화면); reset(); state='play';
-5. K.loop 안의 update는 state가 'play'일 때만 게임을 진행한다. draw는 항상 배경과 물건을 그린다.
-6. 마지막 줄에 start();
-
-품질 규칙:
-- 처음 10초 안에 재미가 느껴지게 한다. 시간이 지날수록 조금씩 어려워진다.
-- 점수를 얻을 때마다 K.fx.pop, K.fx.burst, K.sfx를 같이 쓴다. 부딪히면 K.fx.shake와 K.sfx.hit.
-- 물건은 부드럽게 움직인다(K.lerp). 주인공은 화면 아래 1/3쯤에 크게 그린다. 버튼 영역(아래 110px)을 피해서 그린다.
-- 위쪽 점수판(위 70px)도 피해서 중요한 것을 그린다.
-- 화면이 비어 보이지 않게 배경 장식(구름, 나무, 별, 건물)과 움직임을 넣는다.
-접근성 규칙:
-- 이모지(그림 문자)는 화면 글, 점수판, 버튼, 그림 어디에도 절대 쓰지 않는다. 아이콘이 필요하면 K.draw 도구나 도형으로 그린다.
-- 색만으로 구분하지 않는다. 모양과 글자를 같이 쓴다.
-- 글자는 최소 18px. 1초에 3번 넘게 깜빡이는 효과 금지.
-- 빠른 연타나 아주 짧은 타이밍이 필요하면 안 된다.
-- 화면에 보이는 모든 글은 '출력 언어'로 쓴다.`;
-
-const BUILD3D_SYS = `너는 최고의 모바일 3D 게임 개발자야. 기획서를 받아 앱스토어 인기 3D 게임처럼 멋진 HTML5 3D 게임 하나를 만든다.
-출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
-
-화면에는 이미 두 개의 키트가 있다. 3D는 window.K3, 버튼·점수판·화면·효과음은 window.K. 반드시 이 둘만 쓴다.
-- script 태그는 src 없는 일반 script 하나만 쓴다. K나 K3를 불러오는 script src를 쓰지 않는다(이미 들어 있다). import, importmap, 외부 스크립트, 외부 파일, fetch, Phaser 금지. three.js가 필요하면 K3.THREE를 쓴다.
-- 코드 전체를 K3.ready.then(async () => { ... }); 안에 넣는다.
-- alert, confirm, prompt, localStorage, 무한 루프 금지.
-
-K3 (3D):
-- K3.setup({sky:'sunset'|'day'|'night'|'space', ground:'grass'|'sand'|'snow'|'dirt'|'city'|'road'|'water'|'none', side:'grass'(ground가 road일 때 옆 바닥), roadWidth:12}) 를 맨 처음 한 번.
-- await K3.model(이름,{size,color}) 진짜 3D 모델. 이름: 'car'(스포츠카, color로 색 변경), 'robot'(애니메이션: Idle, Walking, Running, Jump, Dance, Wave, Yes, No, Punch, ThumbsUp, Death, Sitting), 'soldier'(Idle, Walk, Run), 'horse'(달리는 말), 'parrot', 'flamingo', 'stork'(나는 새). 모든 모델은 -Z 방향(화면 안쪽)을 본다. 반환된 객체.play('Running')로 애니메이션 변경. car는 .wheels 배열로 바퀴 회전 가능.
-- 도형: K3.box(w,h,d,색,{metal,rough,shiny,glow,flat,opacity}), K3.rbox(둥근 상자), K3.ball(r,색,옵션), K3.cyl(위r,아래r,h,색), K3.cone(r,h,색), K3.ring(r,색) 통과하는 고리, K3.coin(r) 자동 회전 금화, K3.gem(크기,색), K3.heart(크기,색), K3.tree(크기), K3.pine(크기), K3.rock(크기,색), K3.cloud(크기), K3.building(w,h,d), K3.lamp().
-- K3.add(객체,x,y,z) 장면에 넣기, K3.remove(객체) 빼기. K3.scene, K3.camera, K3.sun 직접 접근 가능.
-- K3.follow(주인공,{dist,height,look,side}) 카메라가 따라감. 고정 카메라가 필요하면 쓰지 말고 K3.camera.position.set 후 lookAt.
-- 끝없이 달리는 게임: 주인공은 z=0 근처에 두고 세상을 +z로 움직인다. K3.scrollGround(이동거리), K3.endless(장식배열, 이동거리, 전체길이).
-- 효과: K3.burst(위치,색,개수) 반짝 조각, K3.debris(위치,색,개수) 부서지는 조각, K3.shake(세기). K3.toScreen(객체) → 화면 좌표 {x,y} (K.fx.pop과 같이 써서 점수 표시).
-- K3.hit(a,b,거리) 두 객체가 가까우면 true.
-- K3.loop(dt => {...}) 매 프레임. dt는 플레이어 속도 설정이 곱해진 초. 렌더링은 자동.
-
-K (화면):
-- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]) 기획서 키마다 큰 버튼. label은 출력 언어.
-- K.down('ArrowLeft') 누르는 동안 true, K.pressed('Space') 눌린 순간 한 번 true. 키: ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
-- K.hud([{label:'코인',value:3}]) 값이 바뀔 때만 호출.
-- await K.screen({title,sub,controls:[['ArrowLeft','설명']],color}) 시작 화면. await K.screen({title:K.t.lose,score,best:K.best(score),color}) 결과 화면.
-- K.sfx.coin('자막'), jump, hit, power, win, lose, click. K.fx.pop(x,y,'+1',색). K.lerp, K.clamp, K.rand, K.randi, K.pick.
-
-예시 (이 구조를 따르되 기획서에 맞게 완전히 바꾼다):
-K3.ready.then(async () => {
-  K3.setup({ sky: 'sunset', ground: 'road', side: 'grass', roadWidth: 12 });
-  const hero = await K3.model('robot', { size: 2 }); K3.add(hero, 0, 0, 0); hero.play('Running');
-  K3.follow(hero, { dist: 8, height: 4, look: 8 });
-  const LANES = [-3.5, 0, 3.5]; const S = { state: 'menu', lane: 1, score: 0, items: [], t: 0, spawn: 0, vy: 0 };
-  const deco = []; for (let i = 0; i < 24; i++) { const t = K3.tree(1.2); K3.add(t, (i % 2 ? 1 : -1) * 10, 0, -i * 12); deco.push(t); }
-  K.buttons([{ key: 'ArrowLeft', label: '왼쪽' }, { key: 'ArrowRight', label: '오른쪽' }, { key: 'Space', label: '점프' }]);
-  const hud = () => K.hud([{ label: '코인', value: S.score }]);
-  function reset() { S.items.forEach(o => K3.remove(o.m)); Object.assign(S, { lane: 1, score: 0, items: [], t: 0, spawn: 0, vy: 0 }); hero.position.set(0, 0, 0); hero.play('Running'); hud(); }
-  async function start() { await K.screen({ title: '로봇 대탈출', sub: '코인을 모으고 바위를 피해요', controls: [['ArrowLeft', '차선 바꾸기'], ['Space', '점프']], color: '#ff7a1a' }); reset(); S.state = 'play'; }
-  async function over() { S.state = 'over'; hero.play('Death'); K3.shake(.8); K.sfx.lose(); await K.screen({ title: K.t.lose, score: S.score, best: K.best(S.score), color: '#ff7a1a' }); reset(); S.state = 'play'; }
-  K3.loop(dt => {
-    if (S.state !== 'play') return;
-    S.t += dt; const speed = Math.min(30, 14 + S.t * .25), dz = speed * dt;
-    if (K.pressed('ArrowLeft')) S.lane = Math.max(0, S.lane - 1);
-    if (K.pressed('ArrowRight')) S.lane = Math.min(2, S.lane + 1);
-    if (K.pressed('Space') && hero.position.y <= 0) { S.vy = 9; hero.play('Jump'); K.sfx.jump(); }
-    S.vy -= 25 * dt; hero.position.y = Math.max(0, hero.position.y + S.vy * dt); if (hero.position.y === 0 && S.vy < 0) { S.vy = 0; hero.play('Running'); }
-    hero.position.x = K.lerp(hero.position.x, LANES[S.lane], .2);
-    K3.scrollGround(dz); K3.endless(deco, dz, 290);
-    if ((S.spawn -= dt) <= 0) { S.spawn = .7; const coin = Math.random() < .65; const m = coin ? K3.coin(.6) : K3.rock(1.1); K3.add(m, K.pick(LANES), coin ? 1.2 : .7, -90); S.items.push({ m, coin }); }
-    S.items = S.items.filter(o => { o.m.position.z += dz; if (o.m.position.z > 12) { K3.remove(o.m); return false; }
-      if (K3.hit(o.m, hero.position.clone().setY(hero.position.y + .9), 1.3)) { if (o.coin) { S.score++; K3.burst(o.m.position, '#ffd23f'); const p = K3.toScreen(o.m); K.fx.pop(p.x, p.y, '+1', '#ffd54a'); K.sfx.coin(); hud(); K3.remove(o.m); return false; } over(); return false; }
-      return true; });
-  });
-  start();
-});
-
-품질 규칙:
-- 진짜 3D 모델(K3.model)을 주인공이나 중요한 물건에 꼭 쓴다. 상자 하나로 주인공을 만들면 실패다.
-- 배경을 꽉 채운다: 나무, 바위, 구름, 빌딩, 가로등 등을 많이 배치하고 움직인다.
-- 점수를 얻으면 K3.burst + K.fx.pop + K.sfx. 부딪히면 K3.shake 또는 K3.debris + K.sfx.hit.
-- 처음 10초 안에 재미있고 점점 어려워진다. 빠른 연타나 아주 짧은 타이밍은 금지.
-- 색만으로 구분하지 않는다(모양이 다르게). 화면 글은 모두 '출력 언어'.
-- 이모지(그림 문자)는 화면 글, 점수판, 버튼, 그림 어디에도 절대 쓰지 않는다. 아이콘이 필요하면 K.draw 도구나 도형으로 그린다.`;
-
-const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서와 HTML 게임 코드를 보고 10점 만점으로 채점한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 3D 게임이면 K3.model 진짜 3D 모델을 썼는지, 배경이 꽉 찼는지, K3.ready.then 안에 코드가 있는지, import를 쓰지 않았는지도 본다.
-기준: K.screen으로 시작 화면과 결과 화면을 만들었는가, K.buttons로 기획서의 키마다 버튼을 만들었는가, 주인공과 물건을 K.draw 도구로 예쁘게 그렸는가(맨 사각형이나 맨 원이면 크게 감점), 배경이 꽉 차고 살아 있는가, 점수를 얻을 때 효과와 소리가 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 색만으로 구분하지 않는가, 글자 18px 이상인가, dt로 움직이는가, 버그나 멈출 위험이 없는가, 외부 스크립트나 Phaser를 쓰지 않았는가, 화면 글이 출력 언어인가, 이모지를 하나라도 썼는가(쓰면 크게 감점).
-반드시 아래 JSON만 출력한다:
-{"score":0,"problems":["고칠 점을 구체적으로"]}`;
-
-const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.`;
-
-const EXPLAIN_SYS = `너는 코딩을 처음 배우는 중학생에게 설명하는 친절한 선생님이야. HTML 게임 코드를 '출력 언어'로 쉽게 설명한다.
-아래 다섯 부분으로, 전체 300단어 이하, 짧은 문장으로 쓴다. 마크다운 기호는 쓰지 않고 각 부분 제목 앞에 번호만 붙인다.
-1. 이 게임은 어떻게 생겼나
-2. 게임이 계속 움직이는 원리
-3. 키보드와 터치를 받는 곳
-4. 난이도를 바꾸려면 어디를 고치나
-5. 직접 바꿔보면 재밌는 한 가지`;
-
-const COVER_SYS = `너는 모바일 게임 표지 일러스트레이터야. 게임 정보를 보고 앱스토어 게임 아이콘처럼 멋진 표지 그림을 SVG 하나로 그린다.
-규칙:
-- <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> 로 시작하고 </svg> 로 끝난다. 다른 글은 쓰지 않는다.
-- 글자, script, 외부 이미지, 외부 폰트, 링크 금지.
-- 배경 전체를 그라디언트로 채우고, 게임의 주인공이나 핵심 물건을 가운데 크게 그린다.
-- 도형, 그라디언트, 그림자, 하이라이트로 입체감 있게. 허접하면 실패다.
-- 코드는 6000자 이하.`;
-
-async function discover() {
-  if (found) return found;
-  try {
-    const r = await fetch(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY } });
-    const d = await r.json();
-    const ver = n => Number((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]);
-    found = (d.models || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name.replace('models/', ''))
-      .filter(n => /gemini/.test(n) && /flash|pro/.test(n) && !/image|tts|audio|live|embed|vision|thinking-exp|robotics|computer/.test(n))
-      .sort((x, y) => (/flash/.test(y) - /flash/.test(x)) || ver(y) - ver(x));
-  } catch { found = []; }
-  return found;
-}
-
-async function models() {
-  const d = await discover();
-  const list = [process.env.GEMINI_MODEL, good, ...(d.length ? d : PREFER), ...PREFER].filter(Boolean);
-  const all = [...new Set(list)];
-  const ok = all.filter(m => !(bad[m] > Date.now()));
-  return (ok.length ? ok : all).slice(0, 10);
-}
-
-async function call(model, system, user, json, think, ms) {
-  const cfg = json ? { responseMimeType: 'application/json', temperature: 0.6 } : { temperature: 0.8, maxOutputTokens: 60000 };
-  if (think) cfg.thinkingConfig = { thinkingLevel: 'low' };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    return await fetch(`${BASE}/models/${model}:generateContent`, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: cfg
-      })
-    });
-  } catch (e) {
-    return { ok: false, status: e.name === 'AbortError' ? 408 : 599, text: async () => String(e.message || e) };
-  } finally {
-    clearTimeout(timer);
+export const SEED_TEXT = {
+  'seed-idol': {
+    ko: ['거리에서 무대까지', '연습생 7명, 데뷔까지 100일'],
+    en: ['Street to Stage', '7 trainees, 100 days to debut'],
+    es: ['De la calle al escenario', '7 aprendices, 100 días para debutar'],
+    ja: ['路上からステージへ', '練習生7人、デビューまで100日']
+  },
+  'seed-stock': {
+    ko: ['한강 가거나 한강 뷰', '100만 원으로 시작하는 주식'],
+    en: ['Sink or Skyline', 'Start trading with $1,000'],
+    es: ['Todo o nada', 'Invierte desde 1.000 dólares'],
+    ja: ['一発逆転マーケット', '10万円から始める株']
+  },
+  'seed-tteok': {
+    ko: ['떡볶이 장인', '주문 밀리기 전에 맵기 맞추기'],
+    en: ['Tteokbokki Master', 'Match the spice before orders pile up'],
+    es: ['Maestro del tteokbokki', 'Acierta el picante antes de que lleguen más pedidos'],
+    ja: ['トッポッキ職人', '注文がたまる前に辛さを合わせよう']
+  },
+  'seed-race': {
+    ko: ['한 고개 레이싱', '고개 기울여 커브 돌기'],
+    en: ['Nod Racer', 'Tilt your head to take the turns'],
+    es: ['Carrera de cabeza', 'Inclina la cabeza para girar'],
+    ja: ['うなずきレーサー', '首をかしげてカーブを曲がれ']
   }
-}
+};
 
-async function gemini(system, user, json, lang, check) {
-  user = `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`;
-  const end = Date.now() + 270000;
-  let last = '';
-  for (const model of await models()) {
-    for (let i = 0; i < 2; i++) {
-      const left = end - Date.now();
-      if (left < 8000) throw new Error(BUSY[lang] || BUSY.ko);
-      let r = await call(model, system, user, json, true, left);
-      if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now());
-      if (r.ok) {
-        const d = await r.json();
-        const text = (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-        if (text && (!check || check(text))) { good = model; return text; }
-        last = text ? 'bad output' : 'empty output';
-        continue;
-      }
-      last = `Gemini ${r.status} (${model}): ${(await r.text()).slice(0, 200)}`;
-      if (good === model) good = null;
-      if (r.status === 429 || r.status === 404) { bad[model] = Date.now() + 10 * 60000; break; }
-      if ([500, 503, 408].includes(r.status)) { await wait(i ? 3000 : 1000); continue; }
-      break;
-    }
+export const T = {
+  ko: {
+    home: '홈', find: '발견', make: '만들기', team: '같이하기', me: '내 정보', rank: '랭킹',
+    g_all: '추천', g_grow: '키우기', g_puzzle: '퍼즐', g_race: '레이싱', g_sim: '시뮬', g_action: '액션', g_etc: '기타',
+    tag_head: '머리', tag_touch: '터치', tag_voice: '음성', tag_together: '같이',
+    emptyGenre: '아직 이 장르 게임이 없어요. 만들기에서 첫 게임을 만들어 보세요.',
+    spEyebrow: '이번 주 특집', spBig: '한 손으로 끝내는 게임', spSmall: '지하철에서도, 누워서도',
+    fitSec: '나한테 맞는 게임', fitSub: '내 조작 기준', likeSec: '취향이 비슷한 사람들이 좋아함', more: '더보기',
+    chSec: '오늘의 도전', chRank: '순위 보기', chTitle: '한 고개 레이싱 · 1코스', chSub: '아직 기록이 없어요 · 1등 자리 비어 있음', chGo: '도전',
+    fitEmptyT: '아직 당신을 잘 몰라요', fitEmptyD: '한 판만 해 주면, 당신 손과 얼굴에 딱 맞는 게임을 골라 올게요', fitEmptyB: '한 판 하러 가기',
+    likeEmptyT: '취향 친구를 찾는 중…', likeEmptyD: '지금은 당신이 1호 플레이어예요. 사람들이 모이면 여기가 채워져요',
+    myGames: '내 게임', count: '{n}개', newGame: '새 게임', ideaPh: '어떤 게임을 만들까요?', micAria: '음성으로 말하기', sendAria: '보내기',
+    roomMake: '방 만들기', inviteCode: '초대 코드', quickT: '빠른 매칭', quickD: '조작이 달라도 같이 할 수 있는 게임으로 연결해요',
+    openRooms: '지금 열린 방', roomsEmptyT: '아직 열린 방이 없어요', roomsEmptyD: '누군가 게임을 하면서 방을 열면 여기에 떠요. 첫 방장이 되어 보세요',
+    friendsSec: '접속한 친구', guestT: '지금은 게스트로 둘러보는 중이에요', guestD: '로그인하면 친구 목록과 접속 상태가 여기에 떠요. 그 전에 친구를 먼저 불러 볼까요?',
+    inviteBtn: '친구 초대하기', loginBtn: '로그인',
+    meHd: '마이페이지', following: '팔로잉', follower: '팔로워', shareProfile: '프로필 공유', editProfile: '프로필 편집',
+    menuSettings: '내 조작 설정', menuMine: '내가 만든 게임', menuLang: '언어',
+    foot1: '개인정보처리방침 | 이용약관 | 운영정책 | 청소년보호정책', foot2: '파트너 프로그램 | 고객센터',
+    aBack: '뒤로', aFace: '몸으로 조작 켜기', aCode: '코드 설명', aSave: '파일로 저장', aFrame: '게임', aRecal: '다시 맞추기',
+    ldMaking: '만드는 중', ldSub: '보통 2~4분 걸려요',
+    storageFull: '저장 공간이 꽉 찼어요', soon: '곧 열려요', needIdea: '어떤 게임인지 말하거나 적어 주세요',
+    micNo: '이 브라우저는 음성 인식이 안 돼요. 크롬에서 써 주세요', micPerm: '마이크 권한을 허용해 주세요. 주소창 왼쪽 자물쇠를 눌러요',
+    listening: '듣고 있어요… 말이 끝나면 자동으로 멈춰요', noSpeech: '말소리가 안 들렸어요. 다시 눌러 주세요', micErr: '음성 인식 오류: ',
+    camNeed: '내 조작 설정에서 고개나 입 조작을 켜 주세요', camFail: '카메라를 켤 수 없어요: ', camPerm: '권한을 허용해 주세요',
+    nameAsk: '이름을 적어 주세요', copied: '링크를 복사했어요', loginSoon: '로그인은 곧 열려요. 지금은 게스트로 모든 기능을 쓸 수 있어요',
+    roomSoon: '실시간 방은 곧 열려요. 지금은 친구를 먼저 초대해 두세요',
+    steps: ['기획', '제작', 'AI가 직접 플레이 테스트', '품질 심사', '접근성 적용'],
+    nWriting: 'AI가 코드를 쓰고 있어요', nTesting: '숨겨진 화면에서 버튼을 눌러보는 중', nFound: '오류 {n}개 발견, 고치는 중', nLeft: '작은 오류가 남았지만 계속 진행해요',
+    nJudging: '플레이스토어 기준으로 채점 중', nBelow: '{n}점, 기준 미달이라 다듬는 중', nScore: '품질 점수 {n}/10', nSkip: '심사를 건너뛰었어요', nCover: '표지 그리는 중', nFail: '실패: ',
+    planning: '기획서 쓰는 중', planningD: 'AI가 규칙과 조작을 정리하고 있어요', planFail: '기획을 못 했어요', close: '닫기',
+    win: '이기는 방법', rules: '규칙', controls: '조작', myWay: '내 플레이 방법 (터치는 항상 돼요)',
+    chipHead: '고개로 방향', chipMouth: '입 벌리면 스페이스', chipBlink: '두 번 깜빡이면 스페이스', chipMotion: '움직임 줄이기',
+    minutes: '한 판 약 {n}분', replan: '다시 기획', build: '이대로 만들기', space: '스페이스', buildFail: '만들기 실패: ',
+    setT: '내 조작 설정', setD: '한 번만 맞추면 모든 게임에 자동으로 적용돼요', sHead: '고개로 방향키 (좌우·위아래)', sMouth: '입 벌리면 스페이스',
+    sBlink: '두 번 깜빡이면 스페이스', sMirror: '좌우 반대로', sFlip: '위아래 반대로', sMotion: '화면 흔들림·큰 움직임 줄이기',
+    sSens: '얼굴 감도', sSpeed: '게임 속도', saveBtn: '저장',
+    exT: '이 게임은 이렇게 만들어졌어요', exLoading: 'AI가 코드를 읽고 쉽게 설명하는 중…', exFail: '설명을 못 했어요',
+    langT: '언어 선택', player: '플레이어',
+    inviteTitle: '친구 초대하기', inviteD: '보내고 싶은 방법을 골라요', inviteShare: '카톡·앱으로 보내기', inviteSms: '문자로 보내기', inviteCopy: '링크 복사',
+    inviteText: 'Nod에서 같이 게임 만들자! 말 한마디로 게임이 만들어지고, 고개로도 할 수 있어'
+  },
+  en: {
+    home: 'Home', find: 'Discover', make: 'Create', team: 'Together', me: 'Me', rank: 'Ranking',
+    g_all: 'For you', g_grow: 'Raising', g_puzzle: 'Puzzle', g_race: 'Racing', g_sim: 'Sim', g_action: 'Action', g_etc: 'Other',
+    tag_head: 'Head', tag_touch: 'Touch', tag_voice: 'Voice', tag_together: 'Co-op',
+    emptyGenre: 'No games in this genre yet. Make the first one in Create.',
+    spEyebrow: 'This week', spBig: 'Games you can finish with one hand', spSmall: 'On the subway, or lying in bed',
+    fitSec: 'Games that fit you', fitSub: 'Based on your controls', likeSec: 'Loved by players like you', more: 'More',
+    chSec: "Today's challenge", chRank: 'Leaderboard', chTitle: 'Nod Racer · Track 1', chSub: 'No records yet · the #1 spot is open', chGo: 'Play',
+    fitEmptyT: "We don't know you yet", fitEmptyD: "Play just one game and we'll find the ones that fit your hands and face", fitEmptyB: 'Play a game',
+    likeEmptyT: 'Looking for your game twins…', likeEmptyD: "Right now you're player #1. This fills up as more people join",
+    myGames: 'My games', count: '{n}', newGame: 'New game', ideaPh: 'What game should we make?', micAria: 'Speak your idea', sendAria: 'Send',
+    roomMake: 'Create room', inviteCode: 'Invite code', quickT: 'Quick match', quickD: 'We match you into games everyone can play, even with different controls',
+    openRooms: 'Open rooms', roomsEmptyT: 'No open rooms yet', roomsEmptyD: 'When someone opens a room while playing, it shows up here. Be the first host',
+    friendsSec: 'Friends online', guestT: "You're browsing as a guest", guestD: 'Log in to see your friends and who is online. Want to invite a friend first?',
+    inviteBtn: 'Invite friends', loginBtn: 'Log in',
+    meHd: 'My page', following: 'Following', follower: 'Followers', shareProfile: 'Share profile', editProfile: 'Edit profile',
+    menuSettings: 'My controls', menuMine: 'Games I made', menuLang: 'Language',
+    foot1: 'Privacy | Terms | Policies | Youth Protection', foot2: 'Partners | Help Center',
+    aBack: 'Back', aFace: 'Turn on body controls', aCode: 'Explain the code', aSave: 'Save as file', aFrame: 'Game', aRecal: 'Recalibrate',
+    ldMaking: 'Making your game', ldSub: 'Usually takes 2–4 minutes',
+    storageFull: 'Storage is full', soon: 'Coming soon', needIdea: 'Say or type what game you want',
+    micNo: "This browser can't do voice input. Please use Chrome", micPerm: 'Please allow the microphone. Tap the lock icon next to the address bar',
+    listening: 'Listening… it stops when you finish talking', noSpeech: "We didn't hear anything. Tap to try again", micErr: 'Voice error: ',
+    camNeed: 'Turn on head or mouth controls in My controls', camFail: "Can't start the camera: ", camPerm: 'please allow access',
+    nameAsk: 'Type your name', copied: 'Link copied', loginSoon: 'Login is coming soon. For now, guests can use every feature',
+    roomSoon: 'Live rooms are coming soon. Invite your friends now so they are ready',
+    steps: ['Plan', 'Build', 'AI playtest', 'Quality review', 'Accessibility'],
+    nWriting: 'AI is writing the code', nTesting: 'Pressing buttons on a hidden screen', nFound: 'Found {n} errors, fixing them', nLeft: 'A small error is left, but we keep going',
+    nJudging: 'Scoring it like an app store game', nBelow: '{n} points, below our bar, polishing', nScore: 'Quality score {n}/10', nSkip: 'Skipped the review', nCover: 'Drawing the cover', nFail: 'Failed: ',
+    planning: 'Writing the plan', planningD: 'AI is setting the rules and controls', planFail: "Couldn't make a plan", close: 'Close',
+    win: 'How to win', rules: 'Rules', controls: 'Controls', myWay: 'How I play (touch always works)',
+    chipHead: 'Head for direction', chipMouth: 'Open mouth = Space', chipBlink: 'Double blink = Space', chipMotion: 'Less motion',
+    minutes: 'About {n} min per round', replan: 'Plan again', build: 'Build it', space: 'Space', buildFail: 'Build failed: ',
+    setT: 'My controls', setD: 'Set it once and every game uses it', sHead: 'Head for arrow keys (left/right/up/down)', sMouth: 'Open mouth = Space',
+    sBlink: 'Double blink = Space', sMirror: 'Flip left and right', sFlip: 'Flip up and down', sMotion: 'Less screen shake and big motion',
+    sSens: 'Face sensitivity', sSpeed: 'Game speed', saveBtn: 'Save',
+    exT: 'How this game was made', exLoading: 'AI is reading the code and explaining it…', exFail: "Couldn't explain",
+    langT: 'Choose language', player: 'Player',
+    inviteTitle: 'Invite friends', inviteD: 'Pick how you want to send it', inviteShare: 'Send with an app', inviteSms: 'Send by text', inviteCopy: 'Copy link',
+    inviteText: "Let's make games together on Nod! Say one sentence and it becomes a game, and you can even play with your head"
+  },
+  es: {
+    home: 'Inicio', find: 'Descubrir', make: 'Crear', team: 'Juntos', me: 'Yo', rank: 'Ranking',
+    g_all: 'Para ti', g_grow: 'Crianza', g_puzzle: 'Puzle', g_race: 'Carreras', g_sim: 'Simulación', g_action: 'Acción', g_etc: 'Otros',
+    tag_head: 'Cabeza', tag_touch: 'Toque', tag_voice: 'Voz', tag_together: 'Juntos',
+    emptyGenre: 'Todavía no hay juegos de este género. Crea el primero en Crear.',
+    spEyebrow: 'Esta semana', spBig: 'Juegos para una sola mano', spSmall: 'En el metro o en la cama',
+    fitSec: 'Juegos para ti', fitSub: 'Según tus controles', likeSec: 'Favoritos de gente como tú', more: 'Más',
+    chSec: 'Reto de hoy', chRank: 'Clasificación', chTitle: 'Carrera de cabeza · Pista 1', chSub: 'Aún no hay récords · el puesto 1 está libre', chGo: 'Jugar',
+    fitEmptyT: 'Todavía no te conocemos', fitEmptyD: 'Juega una partida y te traeremos juegos perfectos para tus manos y tu cara', fitEmptyB: 'Jugar una partida',
+    likeEmptyT: 'Buscando gente con tus gustos…', likeEmptyD: 'Ahora eres el jugador n.º 1. Esto se llenará cuando llegue más gente',
+    myGames: 'Mis juegos', count: '{n}', newGame: 'Nuevo juego', ideaPh: '¿Qué juego hacemos?', micAria: 'Dilo con tu voz', sendAria: 'Enviar',
+    roomMake: 'Crear sala', inviteCode: 'Código', quickT: 'Partida rápida', quickD: 'Te unimos a juegos que todos pueden jugar, aunque usen controles distintos',
+    openRooms: 'Salas abiertas', roomsEmptyT: 'Todavía no hay salas', roomsEmptyD: 'Cuando alguien abra una sala mientras juega, aparecerá aquí. Sé el primero',
+    friendsSec: 'Amigos conectados', guestT: 'Estás como invitado', guestD: 'Inicia sesión para ver a tus amigos conectados. ¿Invitamos a alguien primero?',
+    inviteBtn: 'Invitar amigos', loginBtn: 'Iniciar sesión',
+    meHd: 'Mi página', following: 'Siguiendo', follower: 'Seguidores', shareProfile: 'Compartir perfil', editProfile: 'Editar perfil',
+    menuSettings: 'Mis controles', menuMine: 'Mis juegos creados', menuLang: 'Idioma',
+    foot1: 'Privacidad | Términos | Normas | Protección de menores', foot2: 'Socios | Ayuda',
+    aBack: 'Atrás', aFace: 'Activar control con el cuerpo', aCode: 'Explicar el código', aSave: 'Guardar archivo', aFrame: 'Juego', aRecal: 'Recalibrar',
+    ldMaking: 'Creando tu juego', ldSub: 'Suele tardar de 2 a 4 minutos',
+    storageFull: 'El almacenamiento está lleno', soon: 'Muy pronto', needIdea: 'Di o escribe qué juego quieres',
+    micNo: 'Este navegador no reconoce la voz. Usa Chrome', micPerm: 'Permite el micrófono. Toca el candado junto a la dirección',
+    listening: 'Escuchando… se detiene cuando terminas', noSpeech: 'No te oímos. Toca otra vez', micErr: 'Error de voz: ',
+    camNeed: 'Activa el control con cabeza o boca en Mis controles', camFail: 'No se puede abrir la cámara: ', camPerm: 'permite el acceso',
+    nameAsk: 'Escribe tu nombre', copied: 'Enlace copiado', loginSoon: 'El inicio de sesión llegará pronto. Como invitado puedes usarlo todo',
+    roomSoon: 'Las salas en vivo llegan pronto. Invita a tus amigos ya',
+    steps: ['Plan', 'Creación', 'Prueba con IA', 'Revisión de calidad', 'Accesibilidad'],
+    nWriting: 'La IA está escribiendo el código', nTesting: 'Pulsando botones en una pantalla oculta', nFound: '{n} errores encontrados, arreglando', nLeft: 'Queda un error pequeño, pero seguimos',
+    nJudging: 'Puntuando como un juego de tienda', nBelow: '{n} puntos, no llega, puliendo', nScore: 'Calidad {n}/10', nSkip: 'Revisión omitida', nCover: 'Dibujando la portada', nFail: 'Error: ',
+    planning: 'Escribiendo el plan', planningD: 'La IA está ordenando reglas y controles', planFail: 'No se pudo hacer el plan', close: 'Cerrar',
+    win: 'Cómo ganar', rules: 'Reglas', controls: 'Controles', myWay: 'Cómo juego yo (el toque siempre funciona)',
+    chipHead: 'Cabeza para dirección', chipMouth: 'Abrir la boca = Espacio', chipBlink: 'Doble parpadeo = Espacio', chipMotion: 'Menos movimiento',
+    minutes: 'Unos {n} min por partida', replan: 'Otro plan', build: 'Crear así', space: 'Espacio', buildFail: 'Error al crear: ',
+    setT: 'Mis controles', setD: 'Configúralo una vez y sirve para todos los juegos', sHead: 'Cabeza para flechas (izq./der./arriba/abajo)', sMouth: 'Abrir la boca = Espacio',
+    sBlink: 'Doble parpadeo = Espacio', sMirror: 'Invertir izquierda y derecha', sFlip: 'Invertir arriba y abajo', sMotion: 'Menos sacudidas y movimiento',
+    sSens: 'Sensibilidad facial', sSpeed: 'Velocidad del juego', saveBtn: 'Guardar',
+    exT: 'Así se hizo este juego', exLoading: 'La IA está leyendo el código…', exFail: 'No se pudo explicar',
+    langT: 'Elegir idioma', player: 'Jugador',
+    inviteTitle: 'Invitar amigos', inviteD: 'Elige cómo enviarlo', inviteShare: 'Enviar con una app', inviteSms: 'Enviar por SMS', inviteCopy: 'Copiar enlace',
+    inviteText: '¡Hagamos juegos juntos en Nod! Dices una frase y se vuelve un juego, y hasta puedes jugar con la cabeza'
+  },
+  ja: {
+    home: 'ホーム', find: '発見', make: 'つくる', team: 'いっしょに', me: 'マイ', rank: 'ランキング',
+    g_all: 'おすすめ', g_grow: '育成', g_puzzle: 'パズル', g_race: 'レース', g_sim: 'シミュ', g_action: 'アクション', g_etc: 'その他',
+    tag_head: '頭', tag_touch: 'タッチ', tag_voice: '音声', tag_together: 'みんな',
+    emptyGenre: 'このジャンルのゲームはまだありません。「つくる」で最初の1本を作ろう。',
+    spEyebrow: '今週の特集', spBig: '片手で遊べるゲーム', spSmall: '電車でも、寝ころんでも',
+    fitSec: 'あなたに合うゲーム', fitSub: '操作設定にもとづく', likeSec: '好みが近い人のお気に入り', more: 'もっと見る',
+    chSec: '今日のチャレンジ', chRank: 'ランキング', chTitle: 'うなずきレーサー・コース1', chSub: 'まだ記録なし・1位の席が空いています', chGo: '挑戦',
+    fitEmptyT: 'まだあなたのことを知りません', fitEmptyD: '1回遊んでくれたら、あなたの手と顔にぴったりのゲームを選んできます', fitEmptyB: '1回遊ぶ',
+    likeEmptyT: '好みの近い仲間をさがし中…', likeEmptyD: 'いまはあなたが1人目のプレイヤー。人が集まるとここが埋まります',
+    myGames: 'マイゲーム', count: '{n}本', newGame: '新しいゲーム', ideaPh: 'どんなゲームを作る？', micAria: '声で話す', sendAria: '送信',
+    roomMake: 'ルームを作る', inviteCode: '招待コード', quickT: 'クイックマッチ', quickD: '操作がちがっても一緒に遊べるゲームにつなぎます',
+    openRooms: '開いているルーム', roomsEmptyT: 'まだルームはありません', roomsEmptyD: '誰かが遊びながらルームを開くとここに出ます。最初のホストになろう',
+    friendsSec: 'オンラインの友だち', guestT: 'いまはゲストとして見ています', guestD: 'ログインすると友だちとオンライン状況が出ます。先に友だちを呼んでみる？',
+    inviteBtn: '友だちを招待', loginBtn: 'ログイン',
+    meHd: 'マイページ', following: 'フォロー', follower: 'フォロワー', shareProfile: 'プロフィール共有', editProfile: 'プロフィール編集',
+    menuSettings: '操作設定', menuMine: '作ったゲーム', menuLang: '言語',
+    foot1: 'プライバシー | 利用規約 | 運営ポリシー | 青少年保護', foot2: 'パートナー | ヘルプ',
+    aBack: '戻る', aFace: '体で操作をオン', aCode: 'コードの説明', aSave: 'ファイルに保存', aFrame: 'ゲーム', aRecal: '再調整',
+    ldMaking: '作成中', ldSub: 'ふつう2〜4分かかります',
+    storageFull: '保存容量がいっぱいです', soon: 'もうすぐ公開', needIdea: 'どんなゲームか話すか書いてください',
+    micNo: 'このブラウザは音声入力に対応していません。Chromeを使ってください', micPerm: 'マイクを許可してください。アドレスバー左の鍵マークを押します',
+    listening: '聞いています… 話し終わると自動で止まります', noSpeech: '声が聞こえませんでした。もう一度押してください', micErr: '音声エラー: ',
+    camNeed: '操作設定で頭か口の操作をオンにしてください', camFail: 'カメラを使えません: ', camPerm: '許可してください',
+    nameAsk: '名前を入力してください', copied: 'リンクをコピーしました', loginSoon: 'ログインはもうすぐ。いまはゲストで全機能が使えます',
+    roomSoon: 'リアルタイムのルームはもうすぐ。先に友だちを招待しておこう',
+    steps: ['企画', '制作', 'AIがテストプレイ', '品質審査', 'アクセシビリティ'],
+    nWriting: 'AIがコードを書いています', nTesting: '見えない画面でボタンを押しています', nFound: 'エラー{n}個、修正中', nLeft: '小さなエラーが残っていますが続けます',
+    nJudging: 'ストアのゲーム基準で採点中', nBelow: '{n}点、基準未満なので仕上げ中', nScore: '品質スコア {n}/10', nSkip: '審査をスキップしました', nCover: '表紙を描いています', nFail: '失敗: ',
+    planning: '企画書を作成中', planningD: 'AIがルールと操作をまとめています', planFail: '企画できませんでした', close: '閉じる',
+    win: '勝ち方', rules: 'ルール', controls: '操作', myWay: '自分の遊び方（タッチはいつでも使えます）',
+    chipHead: '頭で方向', chipMouth: '口を開けるとスペース', chipBlink: '2回まばたきでスペース', chipMotion: '動きを減らす',
+    minutes: '1回 約{n}分', replan: 'もう一度企画', build: 'これで作る', space: 'スペース', buildFail: '作成失敗: ',
+    setT: '操作設定', setD: '一度合わせれば全部のゲームに使えます', sHead: '頭で矢印キー（左右・上下）', sMouth: '口を開けるとスペース',
+    sBlink: '2回まばたきでスペース', sMirror: '左右を反対に', sFlip: '上下を反対に', sMotion: '画面のゆれ・大きな動きを減らす',
+    sSens: '顔の感度', sSpeed: 'ゲームの速さ', saveBtn: '保存',
+    exT: 'このゲームはこう作られました', exLoading: 'AIがコードを読んで説明しています…', exFail: '説明できませんでした',
+    langT: '言語を選ぶ', player: 'プレイヤー',
+    inviteTitle: '友だちを招待', inviteD: '送り方を選んでください', inviteShare: 'アプリで送る', inviteSms: 'SMSで送る', inviteCopy: 'リンクをコピー',
+    inviteText: 'Nodで一緒にゲームを作ろう！ひとこと話すとゲームになって、頭でも遊べるよ'
   }
-  throw new Error(/ 5\d\d| 429| 408/.test(last) ? BUSY[lang] || BUSY.ko : last);
-}
-
-const isJson = t => { try { parseJson(t); return true; } catch { return false; } };
-const isHtml = t => /<\/html>|<\/body>|<\/script>/i.test(clean(t));
-
-function clean(t) {
-  const m = t.match(/```(?:html|json)?\s*([\s\S]*?)```/i);
-  return (m ? m[1] : t).trim();
-}
-
-function parseJson(t) {
-  const s = clean(t);
-  const a = s.indexOf('{');
-  const b = s.lastIndexOf('}');
-  return JSON.parse(a >= 0 && b > a ? s.slice(a, b + 1) : s);
-}
-
-export default async function handler(req, res) {
-  if (req.method === 'GET' && (req.query?.check !== undefined || /[?&]check\b/.test(req.url || ''))) {
-    const list = await models();
-    const out = [];
-    for (const m of list.slice(0, 4)) {
-      const t0 = Date.now();
-      const r = await call(m, 'Reply with OK', 'ping', false, false, 20000);
-      out.push({ model: m, status: r.status || 200, ms: Date.now() - t0, note: r.ok ? 'OK' : (await r.text()).slice(0, 120) });
-    }
-    return res.json({ key: !!process.env.GEMINI_API_KEY, found: (found || []).slice(0, 12), test: out });
-  }
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 돼요' });
-  try {
-    if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY가 설정되지 않았어요');
-    const { task, idea, profile, plan, code, problems, lang } = req.body || {};
-    if (task === 'plan') {
-      const t = await gemini(PLAN_SYS, `아이디어: ${idea}\n플레이어 조작 프로필: ${(profile || []).join(', ')}`, true, lang, isJson);
-      return res.json({ plan: parseJson(t) });
-    }
-    if (task === 'build') {
-      const t = await gemini(plan?.engine === '2d' ? BUILD_SYS : BUILD3D_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, false, lang, isHtml);
-      return res.json({ code: clean(t) });
-    }
-    if (task === 'judge') {
-      const t = await gemini(JUDGE_SYS, `기획서:\n${JSON.stringify(plan)}\n\n코드:\n${code}`, true, lang, isJson);
-      return res.json(parseJson(t));
-    }
-    if (task === 'fix') {
-      const t = await gemini(FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, false, lang, isHtml);
-      return res.json({ code: clean(t) });
-    }
-    if (task === 'cover') {
-      const t = await gemini(COVER_SYS, `게임 정보:\n${JSON.stringify(plan)}`, false, lang);
-      const m = t.match(/<svg[\s\S]*<\/svg>/i);
-      const svg = m && !/<script|on\w+\s*=|href\s*=\s*["']?(?!#)/i.test(m[0]) ? m[0] : '';
-      return res.json({ svg });
-    }
-    if (task === 'explain') {
-      const t = await gemini(EXPLAIN_SYS, code, false, lang);
-      return res.json({ text: t.trim() });
-    }
-    return res.status(400).json({ error: '알 수 없는 작업이에요' });
-  } catch (e) {
-    return res.status(500).json({ error: String(e.message || e) });
-  }
-}
+};
