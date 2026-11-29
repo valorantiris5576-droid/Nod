@@ -127,7 +127,7 @@ function cardArt(g, mini) {
   const src = g.cover || '';
   const fb = g.fallback && g.fallback !== src ? ` onerror="this.onerror=null;this.src='${g.fallback.replace(/'/g, '%27')}'"` : '';
   const pic = src ? `<img alt="" src="${src}"${fb}>` : icon(g.icon || 'game');
-  return `<div class="art" style="background:${bg};color:${ink}">${pic}${mini ? '' : logoHtml(g) + count}</div>`;
+  return `<div class="art" style="background:${bg};color:${ink}">${pic}${mini ? '' : count}</div>`;
 }
 
 function renderHome() {
@@ -909,6 +909,145 @@ async function setVoice(on, quiet) {
   start();
 }
 function toggleVoice() { return setVoice(!vOn); }
+function openRemix() {
+  if (!current) return;
+  openSheet(`<h3>${t('remixT')}</h3><p class="d">${t('remixD')}</p>
+  <div class="chips">${t('remixChips').map(c => `<button class="chip rchip">${esc(c)}</button>`).join('')}</div>
+  <textarea id="remixText" placeholder="${esc(t('remixPh'))}"></textarea>
+  <p class="d" id="remixHint"></p>
+  <div class="rrow"><button class="ib" id="remixMic" aria-label="${esc(t('micAria'))}">${icon('mic')}</button><button class="b bo" id="remixGo">${icon('wand')}${t('remixGo')}</button></div>`);
+  $$('#sheet .rchip').forEach(c => c.onclick = () => doRemix(c.textContent));
+  $('#remixGo').onclick = () => doRemix($('#remixText').value);
+  $('#remixMic').onclick = () => toggleMic('#remixText', '#remixHint', '#remixMic');
+  setTimeout(() => $('#remixText')?.focus(), 100);
+}
+
+let remixing = false;
+async function doRemix(text) {
+  text = (text || '').trim();
+  if (!text || !current || remixing) return;
+  remixing = true;
+  const g = games.find(x => x.id === current.id) || current;
+  openSheet(`<h3>${t('remixing')}</h3><p class="d">"${esc(text)}"</p>`);
+  try {
+    let code, cfg = g.cfg;
+    if (g.template) {
+      cfg = { ...(g.cfg || {}), ...((await api('remix', { template: g.template, cfg: g.cfg || {}, idea: text })).cfg || {}) };
+      if (g.template === 'race3d' && cfg.hero && cfg.hero !== 'car') { g.template = 'run3d'; cfg.color = cfg.color || cfg.carColor; }
+      code = await tpl(g.template, cfg);
+    } else {
+      code = (await api('fix', { code: g.code, problems: ['User request, apply it fully while keeping everything else working: ' + text] })).code;
+    }
+    if (!code) throw new Error('empty');
+    const ng = { ...g, code, cfg, template: g.template, title: (cfg && cfg.title) || g.title, oneLine: (cfg && cfg.sub) || g.oneLine, remixes: (g.remixes || 0) + 1 };
+    games = [ng, ...games.filter(x => x.id !== g.id)];
+    save('ap-games', games);
+    closeSheet(); toast(t('remixDone'));
+    current = null; openGame(ng);
+  } catch (e) {
+    openSheet(`<h3>${t('remixFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
+  } finally { remixing = false; }
+}
+
+function openAuth() { go('me'); $('#auth').classList.remove('hidden'); fbInit(); }
+function closeAuth() { $('#auth').classList.add('hidden'); }
+
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let fb = null;
+async function fbInit() {
+  if (fb || !FIREBASE) return fb;
+  try {
+    const { initializeApp } = await import(FBV + 'firebase-app.js');
+    const A = await import(FBV + 'firebase-auth.js');
+    const auth = A.getAuth(initializeApp(FIREBASE));
+    try { await A.setPersistence(auth, A.browserLocalPersistence); } catch {}
+    fb = { A, auth };
+    A.onAuthStateChanged(auth, u => {
+      if (u) {
+        profile.user = { uid: u.uid, name: u.displayName || (u.email || '').split('@')[0] || t('player'), email: u.email || '', photo: u.photoURL || '', provider: (u.providerData[0] || {}).providerId || 'password' };
+        save('ap-profile', profile); renderAll();
+        if (!u.displayName) askNick();
+      } else if (profile.user) { profile.user = null; save('ap-profile', profile); renderAll(); }
+    });
+    A.getRedirectResult(auth).catch(() => {});
+  } catch (e) { fb = null; toast(t('authErr') + (e.message || '')); }
+  return fb;
+}
+function authMsg(e) {
+  const c = (e && e.code) || '';
+  if (/popup-closed|cancelled-popup/.test(c)) return '';
+  if (/wrong-password|invalid-credential|invalid-login/.test(c)) return t('authWrong');
+  if (/email-already-in-use/.test(c)) return t('authWrong');
+  if (/weak-password/.test(c)) return t('authWeak');
+  if (/invalid-email/.test(c)) return t('authEmailBad');
+  if (/unauthorized-domain/.test(c)) return t('authDomain');
+  if (/network/.test(c)) return t('authNet');
+  return t('authErr') + c.replace('auth/', '');
+}
+async function loginWith(prov) {
+  if (!FIREBASE) { toast(t('authNotReady')); return; }
+  const f = await fbInit(); if (!f) return;
+  if (prov === 'google') {
+    const p = new f.A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+    try { await f.A.signInWithPopup(f.auth, p); closeAuth(); toast(t('welcome', pname())); }
+    catch (e) {
+      if (/popup-blocked|operation-not-supported/.test(e.code || '')) { try { await f.A.signInWithRedirect(f.auth, p); } catch (e2) { toast(authMsg(e2)); } return; }
+      const m = authMsg(e); if (m) toast(m);
+    }
+    return;
+  }
+  if (prov === 'email') return emailSheet();
+}
+function emailSheet() {
+  closeAuth();
+  openSheet(`<h3>${t('emailGo')}</h3><p class="d">${t('emailD')}</p>
+  <input id="em" type="email" autocomplete="email" placeholder="email@example.com" class="fld">
+  <input id="pw" type="password" autocomplete="current-password" placeholder="${esc(t('pwPh'))}" class="fld">
+  <p class="d" id="emErr" style="color:#ff8a8a;min-height:20px"></p>
+  <div class="two"><button class="b bg" id="emNew">${t('signUp')}</button><button class="b bo" id="emGo">${t('signIn')}</button></div>`);
+  const run = async create => {
+    const em = $('#em').value.trim(), pw = $('#pw').value;
+    $('#emErr').textContent = '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $('#emErr').textContent = t('authEmailBad'); return; }
+    if (pw.length < 6) { $('#emErr').textContent = t('authWeak'); return; }
+    const f = await fbInit(); if (!f) return;
+    try {
+      if (create) await f.A.createUserWithEmailAndPassword(f.auth, em, pw);
+      else await f.A.signInWithEmailAndPassword(f.auth, em, pw);
+      closeSheet(); if (f.auth.currentUser?.displayName) toast(t('welcome', pname()));
+    } catch (e) { $('#emErr').textContent = authMsg(e) || t('authErr'); }
+  };
+  $('#emGo').onclick = () => run(false);
+  $('#emNew').onclick = () => run(true);
+  setTimeout(() => $('#em').focus(), 100);
+}
+function askNick() {
+  openSheet(`<h3>${t('nickT')}</h3><input id="nick" maxlength="12" placeholder="${esc(t('nickPh'))}" class="fld"><div class="two"><button class="b bo" id="nickGo">${t('startBtn')}</button></div>`);
+  const go2 = async () => {
+    const n = ($('#nick').value || '').trim(); if (n.length < 2) { $('#nick').focus(); return; }
+    if (fb && fb.auth.currentUser) { try { await fb.A.updateProfile(fb.auth.currentUser, { displayName: n.slice(0, 12) }); } catch {} }
+    if (profile.user) profile.user.name = n.slice(0, 12);
+    save('ap-profile', profile); closeSheet(); renderAll(); toast(t('welcome', n));
+  };
+  $('#nickGo').onclick = go2;
+  $('#nick').onkeydown = e => { if (e.key === 'Enter') go2(); };
+  setTimeout(() => $('#nick').focus(), 100);
+}
+
+function openInvite() {
+  const msg = encodeURIComponent(t('inviteText') + ' ' + location.origin);
+  openSheet(`<h3>${t('inviteTitle')}</h3><p class="d">${t('inviteD')}</p>
+  ${navigator.share ? `<button class="menu-item" id="doShare"><span>${icon('link')}${t('inviteShare')}</span>${icon('chevron')}</button>` : ''}
+  <a class="menu-item" href="sms:?&body=${msg}"><span>${icon('doc')}${t('inviteSms')}</span>${icon('chevron')}</a>
+  <button class="menu-item" id="doCopy"><span>${icon('link')}${t('inviteCopy')}</span>${icon('chevron')}</button>
+  <div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
+}
+
+function openLang() {
+  openSheet(`<h3>${t('langT')}</h3>${LANGS.map(([k, n]) => `<button class="menu-item" data-lang="${k}"><span>${n}</span>${k === lang ? icon('check') : ''}</button>`).join('')}`);
+}
+
+let rec = null;
 let micOk = false;
 async function toggleMic(target = '#idea', hintSel = '#micHint', btnSel = '#micBtn') {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
