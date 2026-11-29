@@ -1,10 +1,10 @@
 (function () {
   var A = window.ANYPLAY || { speed: 1, reduceMotion: false, lang: 'ko' };
   var L = {
-    ko: { start: '시작', again: '다시 하기', best: '최고 기록', score: '점수', space: '스페이스', tap: '또는 화면 터치', win: '성공!', lose: '게임 오버', coin: '획득', jump: '점프', hit: '쾅', power: '파워업', wn: '성공', ls: '실패', newbest: '신기록!', toBest: '최고 기록까지', more: '한 판 더', grade: '등급', first: '첫 기록!', lock: '잠금' },
-    en: { start: 'Start', again: 'Play again', best: 'Best', score: 'Score', space: 'Space', tap: 'or tap the screen', win: 'You win!', lose: 'Game over', coin: 'Get', jump: 'Jump', hit: 'Bang', power: 'Power up', wn: 'Win', ls: 'Lose', newbest: 'New record!', toBest: 'to your best', more: 'One more', grade: 'Grade', first: 'First record!', lock: 'Locked' },
-    es: { start: 'Empezar', again: 'Otra vez', best: 'Récord', score: 'Puntos', space: 'Espacio', tap: 'o toca la pantalla', win: '¡Ganaste!', lose: 'Fin del juego', coin: 'Bien', jump: 'Salto', hit: 'Choque', power: 'Poder', wn: 'Victoria', ls: 'Derrota', newbest: '¡Nuevo récord!', toBest: 'para tu récord', more: 'Otra más', grade: 'Nivel', first: '¡Primer récord!', lock: 'Bloqueado' },
-    ja: { start: 'スタート', again: 'もう一回', best: 'ベスト', score: 'スコア', space: 'スペース', tap: 'または画面タッチ', win: 'クリア！', lose: 'ゲームオーバー', coin: 'ゲット', jump: 'ジャンプ', hit: 'ドカン', power: 'パワーアップ', wn: '成功', ls: '失敗', newbest: '新記録！', toBest: 'ベストまで', more: 'もう一回', grade: 'ランク', first: '初記録！', lock: 'ロック' }
+    ko: { goal: '목표', start: '시작', again: '다시 하기', best: '최고 기록', score: '점수', space: '스페이스', tap: '또는 화면 터치', win: '성공!', lose: '게임 오버', coin: '획득', jump: '점프', hit: '쾅', power: '파워업', wn: '성공', ls: '실패', newbest: '신기록!', toBest: '최고 기록까지', more: '한 판 더', grade: '등급', first: '첫 기록!', lock: '잠금' },
+    en: { goal: 'GOAL', start: 'Start', again: 'Play again', best: 'Best', score: 'Score', space: 'Space', tap: 'or tap the screen', win: 'You win!', lose: 'Game over', coin: 'Get', jump: 'Jump', hit: 'Bang', power: 'Power up', wn: 'Win', ls: 'Lose', newbest: 'New record!', toBest: 'to your best', more: 'One more', grade: 'Grade', first: 'First record!', lock: 'Locked' },
+    es: { goal: 'META', start: 'Empezar', again: 'Otra vez', best: 'Récord', score: 'Puntos', space: 'Espacio', tap: 'o toca la pantalla', win: '¡Ganaste!', lose: 'Fin del juego', coin: 'Bien', jump: 'Salto', hit: 'Choque', power: 'Poder', wn: 'Victoria', ls: 'Derrota', newbest: '¡Nuevo récord!', toBest: 'para tu récord', more: 'Otra más', grade: 'Nivel', first: '¡Primer récord!', lock: 'Bloqueado' },
+    ja: { goal: '目標', start: 'スタート', again: 'もう一回', best: 'ベスト', score: 'スコア', space: 'スペース', tap: 'または画面タッチ', win: 'クリア！', lose: 'ゲームオーバー', coin: 'ゲット', jump: 'ジャンプ', hit: 'ドカン', power: 'パワーアップ', wn: '成功', ls: '失敗', newbest: '新記録！', toBest: 'ベストまで', more: 'もう一回', grade: 'ランク', first: '初記録！', lock: 'ロック' }
   };
   var TX = L[A.lang] || L.ko;
   var FONT = "system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Hiragino Sans',sans-serif";
@@ -86,6 +86,68 @@
     pad.appendChild(left); pad.appendChild(right); stage.appendChild(pad);
   };
 
+  var gcss = null;
+  function goalCss() {
+    if (gcss) return;
+    gcss = document.createElement('style');
+    gcss.textContent = ".k-goal{position:absolute;left:10px;right:10px;z-index:5;pointer-events:none;background:rgba(10,12,24,.66);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,210,90,.35);border-radius:14px;padding:7px 12px 9px;color:#fff;transition:top .2s}.k-goal .kg-r{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800}.k-goal .kg-l{flex:0 0 auto;font-size:11px;font-weight:900;letter-spacing:.06em;color:#1a1200;background:#ffd25a;border-radius:6px;padding:2px 6px}.k-goal .kg-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k-goal .kg-n{font-variant-numeric:tabular-nums;font-size:15px}.k-goal .kg-tm{font-variant-numeric:tabular-nums;font-size:13px;opacity:.85;margin-left:4px}.k-goal .kg-tm.low{color:#ff6b6b;opacity:1}.k-goal .kg-bar{height:7px;border-radius:7px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}.k-goal .kg-bar i{display:block;height:100%;width:0;border-radius:7px;background:linear-gradient(90deg,#ffd25a,#4ade80);transition:width .25s}.k-goal.done{border-color:#4ade80}.k-hintb{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;max-width:86%;text-align:center;word-break:keep-all;background:rgba(10,12,24,.82);border:2px solid #ffd25a;color:#fff;border-radius:18px;padding:12px 18px;font-size:20px;font-weight:900;line-height:1.35;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:khint var(--d,2.6s) forwards}@keyframes khint{0%{opacity:0;transform:translate(-50%,-40%) scale(.9)}10%{opacity:1;transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0}}@media (prefers-reduced-motion:reduce){.k-hintb{animation:none}}";
+    document.head.appendChild(gcss);
+  }
+  K.hint = function (text, sec) {
+    build(); goalCss();
+    var old = stage.querySelector('.k-hintb'); if (old) old.remove();
+    var el = document.createElement('div'); el.className = 'k-hintb'; el.style.setProperty('--d', (sec || 2.6) + 's');
+    el.textContent = clean(text); stage.appendChild(el);
+    plog('HINT ' + clean(text));
+    setTimeout(function () { el.remove(); }, (sec || 2.6) * 1000 + 100);
+  };
+  K.goal = function (o) {
+    build(); goalCss();
+    o = o || {};
+    var old = stage.querySelector('.k-goal'); if (old) old.remove();
+    if (K.goal.timer) clearInterval(K.goal.timer);
+    var el = document.createElement('div'); el.className = 'k-goal';
+    el.innerHTML = '<div class="kg-r"><span class="kg-l">' + (K.t.goal || 'GOAL') + '</span><span class="kg-t"></span><span class="kg-n"></span><span class="kg-tm"></span></div><div class="kg-bar"><i></i></div>';
+    stage.appendChild(el);
+    el.querySelector('.kg-t').textContent = clean(o.text || '');
+    var target = Math.max(1, Number(o.target) || 1), v = 0, ended = false, stages = o.stages || [], shown = 0;
+    var t0 = Date.now(), total = Number(o.time) || 0;
+    function place() { el.style.top = (hud && hud.children.length ? 70 : 10) + 'px'; }
+    function draw() {
+      place();
+      el.querySelector('.kg-n').textContent = Math.min(v, target) + '/' + target + (o.unit ? ' ' + clean(o.unit) : '');
+      el.querySelector('.kg-bar i').style.width = Math.min(100, v / target * 100) + '%';
+      el.classList.toggle('done', v >= target);
+    }
+    function left() { return total ? Math.max(0, total - (Date.now() - t0) / 1000) : Infinity; }
+    function tick() {
+      if (!total || ended) return;
+      var l = Math.ceil(left()), tm = el.querySelector('.kg-tm');
+      tm.textContent = Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
+      tm.classList.toggle('low', l <= 10);
+      if (l <= 0 && v < target) { ended = true; clearInterval(K.goal.timer); plog('GOAL TIMEUP ' + v + '/' + target); if (o.lose) o.lose(); }
+    }
+    var api = {
+      add: function (n) { if (ended) return api; v += (n == null ? 1 : n); draw(); check(); return api; },
+      set: function (n) { if (ended) return api; v = n; draw(); check(); return api; },
+      get: function () { return v; }, target: target,
+      left: function () { return left(); },
+      progress: function () { return Math.min(1, v / target); },
+      stop: function () { ended = true; clearInterval(K.goal.timer); }
+    };
+    function check() {
+      var p = v / target;
+      while (shown < stages.length && p >= (shown + 1) / (stages.length + 1)) { K.hint(stages[shown]); shown++; }
+      plog('GOAL ' + v + '/' + target);
+      if (v >= target && !ended) { ended = true; clearInterval(K.goal.timer); try { K.sfx.win(); } catch (e) {} if (o.win) setTimeout(o.win, 350); }
+    }
+    draw(); tick();
+    if (total) K.goal.timer = setInterval(tick, 250);
+    if (o.hint !== false) K.hint(o.hint || o.text, 3);
+    K.goal.now = api;
+    return api;
+  };
+
   K.hud = function (items) {
     build();
     var cols = ['#ffb238', '#4ade80', '#60a5fa', '#f472b6'];
@@ -128,7 +190,7 @@
     sparkle: function (x, y, color) { for (var i = 0; i < 8; i++) parts.push({ x: x + K.rand(-10, 10), y: y + K.rand(-10, 10), vx: K.rand(-30, 30), vy: K.rand(-80, -20), life: .6, max: .6, r: K.rand(1.5, 3), c: color || '#fff', g: 0, star: true }); },
     trail: function (x, y, color) { parts.push({ x: x, y: y, vx: K.rand(-15, 15), vy: K.rand(20, 60), life: .45, max: .45, r: K.rand(3, 6), c: color || 'rgba(255,255,255,.6)', g: 0 }); },
     pop: function (x, y, text, color) { pops.push({ x: x, y: y, t: 0, text: text, c: color || '#fff' }); },
-    shake: function (a) { if (K.reduceMotion) return; shakeA = a || 8; shakeT = .3; },
+    shake: function (a) { if (K.reduceMotion) return; shakeA = Math.min(5, (a || 6) * .5); shakeT = .2; },
     flash: function (c) { if (K.reduceMotion) return; flashA = .35; flashC = c || '#fff'; }
   };
   function fxUpdate(dt) {

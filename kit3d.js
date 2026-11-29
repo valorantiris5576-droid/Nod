@@ -46,13 +46,14 @@ K3.setup = function (o) {
   K.init(); K.canvas.style.display = 'none';
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = o.sky === 'night' ? 0.45 : 0.9;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
   K.stage.insertBefore(renderer.domElement, K.canvas);
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1500);
   const resize = () => { const r = K.stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); };
-  resize(); addEventListener('resize', resize);
+  resize(); addEventListener('resize', resize); if (window.ResizeObserver) new ResizeObserver(resize).observe(K.stage);
+  K3._resize = resize;
   const sk = SKIES[o.sky || 'day'];
   const pmrem = new THREE.PMREMGenerator(renderer);
   if (sk) {
@@ -134,7 +135,7 @@ K3.model = function (name, o) {
 K3.add = (o, x, y, z) => { if (x != null) o.position.set(x, y || 0, z || 0); scene.add(o); return o; };
 K3.remove = (o) => { scene.remove(o); const i = spinners.indexOf(o); if (i >= 0) spinners.splice(i, 1); };
 K3.follow = (t, o) => { followT = t; followO = Object.assign({ dist: 9, height: 4.5, look: 6, side: 0, lag: .1 }, o || {}); };
-K3.shake = (a) => { if (!K.reduceMotion) shakeA = a || .6; };
+K3.shake = (a) => { if (!K.reduceMotion) shakeA = Math.min(.25, (a || .4) * .35); };
 K3.hit = (a, b, r) => (a.position || a).distanceTo(b.position || b) < (r || 1.5);
 K3.toScreen = (o) => { const v = (o.position || o).clone().project(camera); return { x: (v.x + 1) / 2 * K.w, y: (1 - v.y) / 2 * K.h }; };
 K3.endless = (list, dz, span, reset) => { list.forEach(o => { o.position.z += dz; if (o.position.z > (followT ? followT.position.z : 0) + 20) { o.position.z -= span; if (reset) reset(o); } }); };
@@ -146,10 +147,12 @@ let lastT = performance.now(), upd = null;
 K3.loop = (fn) => {
   upd = fn; if (K3._running) return; K3._running = true; lastT = performance.now();
   const frame = (now) => {
+    requestAnimationFrame(frame);
     const rdt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+    if (K3._resize && renderer.domElement.width !== Math.round(K.stage.clientWidth * renderer.getPixelRatio())) K3._resize();
     K.speed = (window.ANYPLAY && window.ANYPLAY.speed) || 1; K.reduceMotion = !!(window.ANYPLAY && window.ANYPLAY.reduceMotion);
     K.time += rdt; const dt = rdt * K.speed;
-    if (upd) upd(dt, rdt);
+    try { if (upd) upd(dt, rdt); } catch (e) { if (!K3._err) { K3._err = 1; setTimeout(() => { throw e; }); } }
     mixers.forEach(m => m.update(rdt));
     spinners.forEach(s => s.rotation.y += s.userData.spin * rdt);
     for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.life -= rdt; p.v.y -= 18 * rdt; p.m.position.addScaledVector(p.v, rdt); p.m.rotation.x += p.r * rdt; p.m.rotation.y += p.r * rdt; if (p.bounce && p.m.position.y < .1) { p.m.position.y = .1; p.v.y *= -.35; p.v.x *= .7; p.v.z *= .7; } if (!p.bounce) p.m.scale.setScalar(Math.max(.01, p.life)); if (p.life <= 0) { scene.remove(p.m); parts.splice(i, 1); } }
@@ -158,10 +161,10 @@ K3.loop = (fn) => {
       camPos.lerp(camTarget, camPos.lengthSq() ? followO.lag * 6 * rdt * 10 > 1 ? 1 : followO.lag * 6 * rdt * 10 : 1); camera.position.copy(camPos);
       camera.lookAt(f.x, f.y + 1, f.z - followO.look);
     }
-    if (shakeA > 0) { camera.position.x += (Math.random() - .5) * shakeA; camera.position.y += (Math.random() - .5) * shakeA; shakeA = Math.max(0, shakeA - rdt * 1.5); }
+    if (shakeA > 0) { camera.position.x += (Math.random() - .5) * shakeA; camera.position.y += (Math.random() - .5) * shakeA; shakeA = Math.max(0, shakeA - rdt * 2.5); }
     const c = followT ? followT.position : camera.position; sun.position.set(c.x - 30, c.y + 50, c.z - 40); sun.target.position.set(c.x, 0, c.z);
     renderer.render(scene, camera);
-    requestAnimationFrame(frame);
+    if (K3.onRender) { const f = K3.onRender; K3.onRender = null; try { f(renderer.domElement); } catch (e) {} }
   };
   requestAnimationFrame(frame);
 };
