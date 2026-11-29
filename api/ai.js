@@ -3,6 +3,7 @@ const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-late
 let good = null;
 let imageModels = [];
 let goodImg = null;
+let artBy = '';
 const bad = {};
 let found = null;
 const LANG = { ko: '한국어', en: 'English', es: 'Español', ja: '日本語' };
@@ -265,7 +266,8 @@ async function discover() {
     const d = await r.json();
     const ver = n => Number((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]);
     const all = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''));
-    imageModels = all.filter(n => /image/.test(n) && /gemini|imagen/.test(n)).sort((x, y) => (/flash/.test(y) - /flash/.test(x)) || ver(y) - ver(x));
+    const irank = n => (/pro/.test(n) ? 3 : 0) + (ver(n) >= 2.5 ? 2 : 0) + (/exp/.test(n) ? -1 : 0);
+    imageModels = all.filter(n => /image/.test(n) && /gemini/.test(n) && !/2\.0|1\.5/.test(n)).sort((x, y) => irank(y) - irank(x) || ver(y) - ver(x));
     found = all
       .filter(n => /gemini/.test(n) && /flash|pro/.test(n) && !/image|tts|audio|live|embed|vision|thinking-exp|robotics|computer/.test(n))
       .sort((x, y) => (/flash/.test(y) - /flash/.test(x)) || ver(y) - ver(x));
@@ -368,13 +370,14 @@ async function art(plan) {
       const r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.OPENAI_API_KEY }, body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1', prompt, size: '1024x1536', quality: process.env.OPENAI_IMAGE_QUALITY || 'high', n: 1 }) });
       const d = await r.json().catch(() => ({}));
       const b = d.data && d.data[0];
+      if (b && b.b64_json) artBy = 'openai';
       if (b && b.b64_json) return 'data:image/png;base64,' + b.b64_json;
       if (b && b.url) { const im = await fetch(b.url); const buf = Buffer.from(await im.arrayBuffer()); return 'data:image/png;base64,' + buf.toString('base64'); }
       last = 'openai ' + r.status + ' ' + JSON.stringify(d.error || {}).slice(0, 160);
     } catch (e) { last = 'openai ' + e.name; } finally { clearTimeout(tm); }
   }
   const list = [process.env.GEMINI_IMAGE_MODEL, goodImg, ...imageModels].filter(Boolean);
-  for (const model of [...new Set(list)].slice(0, 4)) {
+  for (const model of [...new Set(list)].slice(0, 5)) {
     for (const cfg of [{ responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '3:4' } }, { responseModalities: ['TEXT', 'IMAGE'] }]) {
       const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 90000);
       try {
@@ -383,7 +386,7 @@ async function art(plan) {
         const d = await r.json();
         const p = (d.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data);
         const inl = p && (p.inlineData || p.inline_data);
-        if (inl?.data) { goodImg = model; return `data:${inl.mimeType || inl.mime_type || 'image/png'};base64,${inl.data}`; }
+        if (inl?.data) { goodImg = model; artBy = model; return `data:${inl.mimeType || inl.mime_type || 'image/png'};base64,${inl.data}`; }
         last = `${model} no image`;
       } catch (e) { last = `${model} ${e.name}`; } finally { clearTimeout(tm); }
     }
@@ -394,7 +397,7 @@ async function art(plan) {
     const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 120000);
     const r = await fetch(url, { signal: ctrl.signal }); clearTimeout(tm);
     const type = r.headers.get('content-type') || '';
-    if (r.ok && type.startsWith('image/')) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 5000) return `data:${type.split(';')[0]};base64,${buf.toString('base64')}`; }
+    if (r.ok && type.startsWith('image/')) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 5000) { artBy = 'free-flux'; } if (buf.length > 5000) return `data:${type.split(';')[0]};base64,${buf.toString('base64')}`; }
     last += ' | free ' + r.status;
   } catch (e) { last += ' | free ' + e.name; }
   throw new Error('art: ' + last);
@@ -417,6 +420,11 @@ function parseJson(t) {
 
 export default async function handler(req, res) {
   if (req.method === 'GET' && (req.query?.check !== undefined || /[?&]check\b/.test(req.url || ''))) {
+    if (/check=art/.test(req.url || '')) {
+      const t0 = Date.now();
+      try { const img = await art({ title: '발사 10초 전', oneLine: '로켓 발사 관제실에서 카운트다운을 맞추는 관제사', engine: 'ui' }); res.setHeader('Content-Type', 'text/html; charset=utf-8'); return res.send(`<body style="background:#111;color:#eee;font:16px sans-serif;padding:16px"><p>by: <b>${artBy}</b> · ${Math.round((Date.now() - t0) / 1000)}s</p><p>order: ${imageModels.join(', ')}</p><img src="${img}" style="width:360px;border-radius:16px"></body>`); }
+      catch (e) { return res.json({ ok: false, error: e.message, order: imageModels }); }
+    }
     const list = await models();
     const out = [];
     for (const m of list.slice(0, 4)) {
@@ -458,7 +466,8 @@ export default async function handler(req, res) {
       return res.json({ cfg: parseJson(t) });
     }
     if (task === 'art') {
-      return res.json({ img: await art(plan) });
+      const img = await art(plan);
+      return res.json({ img, by: artBy });
     }
     if (task === 'explain') {
       const t = await gemini(EXPLAIN_SYS, code, false, lang);

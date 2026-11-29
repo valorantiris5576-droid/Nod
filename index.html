@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#141414">
 <title>Nod</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -44,9 +46,21 @@
 </defs></svg>
 
 <div class="app">
+<div class="langbar" id="langbar"></div>
 <main>
 <section class="sc" data-s="home">
 <div class="hd"><span><span data-i="home">홈</span> <span class="dim" data-i="rank">랭킹</span></span><span class="hdi"><svg class="i"><use href="#i-search"/></svg><svg class="i"><use href="#i-bell"/></svg></span></div>
+<div class="hero">
+<div class="hero-glow"></div>
+<p class="hero-eye" data-i="heroEye"></p>
+<p class="hero-t" data-i="heroT"></p>
+<p class="hero-d" data-i="heroD"></p>
+<div class="hero-btns">
+<button class="hb-main" id="heroVoice"><svg class="i"><use href="#i-mic"/></svg><span data-i="heroVoice"></span></button>
+<button class="hb-sub" id="heroPick"><svg class="i"><use href="#i-wand"/></svg><span data-i="heroPick"></span></button>
+<button class="hb-sub" id="heroType"><svg class="i"><use href="#i-plus"/></svg><span data-i="heroType"></span></button>
+</div>
+</div>
 <div class="pills" id="pills"></div>
 <div class="g2" id="homeGrid"></div>
 </section>
@@ -58,8 +72,6 @@
 <div class="row" id="fitRow"></div>
 <p class="sec"><span data-i="likeSec"></span> <span data-i="more"></span></p>
 <div class="row" id="likeRow"></div>
-<p class="sec"><span data-i="chSec"></span> <span data-i="chRank"></span></p>
-<div class="box flex"><div><p class="t" data-i="chTitle"></p><p class="d" data-i="chSub"></p></div><button class="b bo" data-play="seed-race" data-i="chGo"></button></div>
 </section>
 
 <section class="sc" data-s="make">
@@ -94,9 +106,11 @@
 <div class="two"><button class="b bg" id="shareProfile" data-i="shareProfile"></button><button class="b bg" id="editName" data-i="editProfile"></button></div>
 </div>
 <button class="menu-item hf-item" id="hfBtn"><span><svg class="i"><use href="#i-face"/></svg><span data-i="hfMenu"></span></span><b id="hfState" class="hf-state">OFF</b></button>
+<button class="menu-item hf-item" id="voBtn"><span><svg class="i"><use href="#i-mic"/></svg><span data-i="voMenu"></span></span><b id="voState" class="hf-state">OFF</b></button>
 <button class="menu-item" id="openSettings"><span><svg class="i"><use href="#i-face"/></svg><span data-i="menuSettings"></span></span><svg class="i"><use href="#i-chevron"/></svg></button>
 <button class="menu-item" id="openMine"><span><svg class="i"><use href="#i-game"/></svg><span data-i="menuMine"></span> <b id="mineN">0</b></span><svg class="i"><use href="#i-chevron"/></svg></button>
 <button class="menu-item" id="logoutBtn"><span><svg class="i"><use href="#i-back"/></svg><span data-i="logout"></span></span><svg class="i"><use href="#i-chevron"/></svg></button>
+<button class="menu-item" id="coachBtn"><span><svg class="i"><use href="#i-refresh"/></svg><span data-i="coachMenu"></span></span><svg class="i"><use href="#i-chevron"/></svg></button>
 <button class="menu-item" id="openLang"><span><svg class="i"><use href="#i-compass"/></svg><span data-i="menuLang"></span> <b id="langN"></b></span><svg class="i"><use href="#i-chevron"/></svg></button>
 <div class="footer"><p class="brand">Nod</p><p><span data-i="foot1"></span><br><span data-i="foot2"></span></p></div>
 </section>
@@ -125,6 +139,8 @@
 </div>
 
 <div class="cam hidden" id="cam"><video id="camVideo" playsinline muted></video><p id="camText">·</p><button class="cam-re" id="camRe" data-aria="aRecal"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+<div class="listen hidden" id="listen"><div class="lw"><div class="orb"><span></span><span></span><span></span><svg class="i"><use href="#i-mic"/></svg></div><p class="lt" data-i="vListenT"></p><p class="lx" id="listenText"></p><p class="ld" data-i="vListenD"></p></div></div>
+<div class="coach hidden" id="coach"><div class="co-ring" id="coRing"></div><div class="co-card" id="coCard"></div></div>
 <div class="ov hidden" id="loader">
 <div class="ld">
 <p class="big" id="ldTitle"></p>

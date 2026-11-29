@@ -103,6 +103,7 @@ export class FaceControl {
 
     const now = performance.now();
     let act = '';
+    let hold = 0;
     const jaw = bs.jawOpen || 0;
     if (this.p.mouth) {
       if (!this.mouthOpen && jaw > 0.45 && now - this.lastAct > 350) {
@@ -112,12 +113,11 @@ export class FaceControl {
         this.lastAct = now;
         this.send('tap', ' ');
         act = '입';
-      } else if (this.mouthOpen && jaw < 0.25) {
+      } else if (this.mouthOpen && jaw < 0.15) {
         this.mouthOpen = false;
-      } else if (this.mouthOpen && !this.held && now - this.mouthAt > 1300) {
-        this.held = true;
-        this.send('menu');
-        act = '메뉴';
+      } else if (this.mouthOpen && !this.held) {
+        hold = Math.min(1, (now - this.mouthAt) / 1000);
+        if (hold >= 1) { this.held = true; hold = 0; this.send('menu'); act = 'MENU'; }
       }
     }
     const blink = Math.min(bs.eyeBlinkLeft || 0, bs.eyeBlinkRight || 0);
@@ -136,12 +136,12 @@ export class FaceControl {
         }
       } else if (this.eyesClosed && blink < 0.3) {
         this.eyesClosed = false;
-      } else if (this.eyesClosed && !this.eyeHeld && now - this.eyesAt > 1500) {
-        this.eyeHeld = true;
-        this.send('menu');
-        act = '메뉴';
+      } else if (this.eyesClosed && !this.eyeHeld) {
+        const e = Math.min(1, (now - this.eyesAt) / 1300);
+        if (e > 0.25) hold = Math.max(hold, e);
+        if (e >= 1) { this.eyeHeld = true; hold = 0; this.send('menu'); act = 'MENU'; }
       }
     }
-    this.status({ text: [h && ARROW[h], vv && ARROW[vv], act].filter(Boolean).join(' ') || '·' });
+    this.status({ text: [h && ARROW[h], vv && ARROW[vv], act].filter(Boolean).join(' ') || '·', hold });
   }
 }

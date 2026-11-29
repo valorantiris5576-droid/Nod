@@ -14,12 +14,7 @@ const gkey = g => GENRE_ICON[g] ? g : OLD_GENRE[g] || 'etc';
 const OLD_TAG = { 머리: 'head', 터치: 'touch', 음성: 'voice', 같이: 'together' };
 const tkey = x => OLD_TAG[x] || x;
 
-const SEEDS = [
-  { id: 'seed-idol', genre: 'grow', pal: 0, icon: 'mic', tags: ['head', 'touch', 'voice'], idea: '아이돌 연습생 7명을 100일 동안 키워서 데뷔시키는 육성 게임. 매일 훈련 종류를 고르면 능력치와 팬 수가 오르고, 100일째 데뷔 무대 점수가 나온다' },
-  { id: 'seed-stock', genre: 'sim', pal: 1, icon: 'chart', tags: ['head', 'touch', 'voice'], idea: '100만 원으로 가상 주식 3종목을 30일 동안 사고팔아 수익을 내는 게임. 하루가 지날 때마다 뉴스가 뜨고 가격이 변한다' },
-  { id: 'seed-tteok', genre: 'sim', pal: 2, icon: 'pot', tags: ['head', 'touch', 'voice'], idea: '떡볶이 가게에서 손님 주문의 맵기 단계와 토핑을 골라 맞춰 내는 타이쿤 게임. 손님마다 성격이 다르다' },
-  { id: 'seed-race', genre: 'race', pal: 3, icon: 'car', tags: ['head', 'touch'], idea: '3차선 도로에서 좌우로 차선을 바꿔 장애물을 피하고 코인을 먹는 레이싱 게임. 갈수록 빨라진다' }
-];
+const SEEDS = [];
 const GENRES = ['all', 'grow', 'puzzle', 'race', 'sim'];
 
 const DEFAULT_PROFILE = { name: '', head: true, mouth: true, blink: false, mirror: false, flipV: false, sens: 1, speed: 1, reduceMotion: false };
@@ -32,7 +27,8 @@ let covers = load('ap-covers', {});
 let bests = load('ap-best', {});
 let arts = load('ap-art4', {});
 let genre = 'all';
-let lang = load('ap-lang', null) || (LANGS.find(([k]) => (navigator.language || 'ko').startsWith(k)) || ['ko'])[0];
+let lang = load('ap-lang', null) || 'ko';
+if (!load('ap-wipe1', false)) { games = []; covers = {}; arts = {}; plays = {}; save('ap-games', games); save('ap-covers', covers); save('ap-art4', arts); save('ap-plays', plays); save('ap-wipe1', true); }
 const t = (k, n) => { const v = (T[lang] || T.ko)[k] ?? T.ko[k] ?? k; return typeof v === 'string' && n !== undefined ? v.replace('{n}', n) : v; };
 const pname = () => profile.user ? profile.user.name : t('guest');
 const isGuest = () => !profile.user;
@@ -139,7 +135,8 @@ function renderHome() {
   const list = allGames().filter(g => genre === 'all' || g.genre === genre);
   $('#homeGrid').innerHTML = list.length ? list.map(g => `
     <button class="card" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><div class="tags">${g.tags.map(x => `<span class="tag">${t('tag_' + x)}</span>`).join('')}</div></div></button>`).join('')
-    : `<p class="d">${t('emptyGenre')}</p>`;
+    : allGames().length ? `<p class="d">${t('emptyGenre')}</p>`
+    : `<div class="empty-home"><svg viewBox="0 0 120 90" class="eh-art"><defs><linearGradient id="ehg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a45"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><rect x="14" y="18" width="92" height="56" rx="16" fill="none" stroke="url(#ehg)" stroke-width="3"/><circle cx="40" cy="46" r="7" fill="url(#ehg)"/><rect x="62" y="40" width="10" height="10" rx="3" fill="#FFD25A"/><rect x="76" y="40" width="10" height="10" rx="3" fill="#ff7a45" opacity=".7"/><path d="M52 8l4 8M68 8l-4 8" stroke="#FFD25A" stroke-width="3" stroke-linecap="round"/></svg><p class="t">${t('homeEmptyT')}</p><p class="d">${t('homeEmptyD')}</p><button class="b bo" id="heroPick2">${t('homeEmptyB')}</button></div>`;
 }
 
 function renderFind() {
@@ -169,6 +166,7 @@ function renderMe() {
   $('#pId').textContent = isGuest() ? t('guestCardT') : '@' + profile.user.name.replace(/\s+/g, '').toLowerCase();
   $('#guestBox').style.display = isGuest() ? '' : 'none';
   const hs = $('#hfState'); if (hs) { hs.textContent = profile.handsFree ? 'ON' : 'OFF'; hs.classList.toggle('on', !!profile.handsFree); }
+  const vs = $('#voState'); if (vs) { vs.textContent = profile.voice ? 'ON' : 'OFF'; vs.classList.toggle('on', !!profile.voice); }
   const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : '<svg class="i ic32"><use href="#i-user"/></svg>';
   $('#logoutBtn').style.display = isGuest() ? 'none' : '';
   $('#langN').textContent = (LANGS.find(([k]) => k === lang) || LANGS[0])[1];
@@ -183,12 +181,23 @@ function applyLang() {
   $$('[data-title]').forEach(el => { el.title = t(el.dataset.title); });
 }
 
-function renderAll() { applyLang(); renderHome(); renderFind(); renderMake(); renderMe(); }
+const FLAGS = {
+  ko: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="5" fill="#cd2e3a"/><path d="M10 10a5 5 0 0 0 10 0a2.5 2.5 0 0 0-5 0a2.5 2.5 0 0 1-5 0z" fill="#0047a0"/><g stroke="#000" stroke-width="1.1"><path d="M4 4.5l2.5-2M5 5.5l2.5-2M6 6.5l2.5-2M22 13.5l2.5 2M23 12.5l2.5 2M21.5 15l2.5 2M4 15.5l2.5 2M6 13.5l2.5 2M22.5 4l2.5 2M21.5 5l2.5 2"/></g></svg>',
+  en: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#b22234"/><g fill="#fff"><rect y="1.54" width="30" height="1.54"/><rect y="4.62" width="30" height="1.54"/><rect y="7.7" width="30" height="1.54"/><rect y="10.78" width="30" height="1.54"/><rect y="13.86" width="30" height="1.54"/><rect y="16.94" width="30" height="1.54"/></g><rect width="13" height="10.8" fill="#3c3b6e"/></svg>',
+  es: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#aa151b"/><rect y="5" width="30" height="10" fill="#f1bf00"/></svg>',
+  ja: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>'
+};
+const LCODE = { ko: 'KR', en: 'EN', es: 'SP', ja: 'JP' };
+function renderLang() {
+  $('#langbar').innerHTML = ['ko', 'en', 'es', 'ja'].map(k => `<button class="lb ${k === lang ? 'on' : ''}" data-langpick="${k}" aria-label="${LCODE[k]}">${FLAGS[k]}<b>${LCODE[k]}</b></button>`).join('');
+}
+function renderAll() { applyLang(); renderLang(); renderHome(); renderFind(); renderMake(); renderMe(); }
 
 function go(tab) {
   $$('.sc').forEach(s => s.classList.toggle('on', s.dataset.s === tab));
   $$('.nv').forEach(n => n.classList.toggle('on', n.dataset.t === tab));
   window.scrollTo(0, 0);
+  coachEvent('tab');
 }
 
 async function api(task, body) {
@@ -351,21 +360,24 @@ async function buildGame(plan, idea, id) {
     setStep(3, 'on', t('nJudging'));
     let score = null;
     try {
-      const j = await api('judge', { plan, code, log: (errors.log || []).join('\n'), shots: errors.shots || [] });
-      score = j.score;
-      if ((j.score < 8 || j.logic || j.visual) && j.problems?.length) {
+      let log = errors.log || [], shots = errors.shots || [];
+      for (let round = 0; round < 3; round++) {
+        const j = await api('judge', { plan, idea, code, log: log.join('\n'), shots });
+        if (score === null || j.score > score) score = j.score;
+        if (!((j.score < 8 || j.logic || j.visual || j.fun) && j.problems?.length)) break;
+        if (round === 2) break;
         setStep(3, 'on', t('nBelow', j.score));
         const better = (await api('fix', { code, problems: j.problems })).code;
         const check = await runTest(better);
-        if (check.length <= errors.length) { code = better; score = Math.max(j.score, 8); }
+        if (check.length > errors.length) break;
+        code = better; errors = check; log = check.log || []; shots = check.shots || [];
       }
       setStep(3, 'done', t('nScore', score));
     } catch {
       setStep(3, 'fail', t('nSkip'));
     }
 
-    setStep(4, 'on', t('nCover'));
-    try { const c = await api('cover', { plan }); if (c.svg) { covers[id || '_new'] = c.svg; } } catch {}
+    setStep(4, 'done');
     return finishGame(plan, idea, id, code, score);
   } catch (e) {
     $('#ldNote').textContent = t('nFail') + e.message;
@@ -439,13 +451,19 @@ function planHtml(plan) {
   <div class="two"><button class="b bg" id="rePlan">${icon('refresh')}${t('replan')}</button><button class="b bo" id="doBuild">${t('build')}</button></div>`;
 }
 
-async function startCreate(idea, id) {
+async function startCreate(idea, id, auto) {
   idea = (idea || '').trim();
   if (!idea) { toast(t('needIdea')); $('#idea').focus(); return; }
   openSheet(`<h3>${t('planning')}</h3><p class="d">${t('planningD')}</p>`);
   let plan;
   try { plan = (await api('plan', { idea, profile: profileWords() })).plan; }
   catch (e) { openSheet(`<h3>${t('planFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`); return; }
+  if (auto) {
+    closeSheet();
+    try { const g = await buildGame(plan, idea, id); $('#idea').value = ''; openGame(g); }
+    catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
+    return;
+  }
   openSheet(planHtml(plan));
   $('#rePlan').onclick = () => startCreate(idea, id);
   $('#doBuild').onclick = async () => {
@@ -469,25 +487,50 @@ function onMenu() {
   if (shown('#sheetBg')) return closeSheet();
   if (!current) return;
   appNav = !appNav;
-  if (appNav) { navSet($('#pBack')); toast(t('hfGameMenu')); }
-  else { navClear(); $('#frame').focus(); toast(t('hfBackGame')); }
+  $('#player').classList.toggle('menu-mode', appNav);
+  if (appNav) {
+    if (!profile.handsFree) { profile.handsFree = true; save('ap-profile', profile); }
+    navSet($('#pBack'));
+    toast(t('hfGameMenu'));
+  } else { navClear(); $('#frame').focus(); toast(t('hfBackGame')); }
 }
 const NAV_SEL = 'button, [data-play], #quick, textarea, input, select';
+const TABS = ['home', 'find', 'make', 'team', 'me'];
+const coachOn = () => shown('#coach');
 function navScope() {
+  if (shown('#listen')) return null;
+  if (coachOn() && !COACH[ci].wait) return $('#coCard');
   if (shown('#auth')) return $('#auth');
   if (shown('#sheetBg')) return $('#sheet');
   if (current) return $('#player .pbar');
-  return $('.app');
+  return 'main';
+}
+function vis(el) {
+  if (el.disabled || el.offsetParent === null) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden';
 }
 function navItems() {
-  const all = [...navScope().querySelectorAll(NAV_SEL)].filter(el => {
-    if (el.disabled || el.offsetParent === null) return false;
-    const r = el.getBoundingClientRect();
-    return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden';
-  });
+  const sc = navScope();
+  if (!sc) return [];
+  const pool = sc === 'main' ? [...$('.sc.on').querySelectorAll(NAV_SEL), ...$('#langbar').querySelectorAll('button')] : [...sc.querySelectorAll(NAV_SEL)];
+  const all = pool.filter(vis);
   return all.filter(el => !all.some(o => o !== el && o.matches('[data-play]') && o.contains(el)));
 }
-function navClear() { if (navEl) navEl.classList.remove('hf-focus'); navEl = null; }
+let dwellT = null;
+function navLabel(el) {
+  return (el.getAttribute('aria-label') || el.dataset.hfidea || el.closest('label')?.textContent || el.textContent || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+function navSpeak(el) {
+  if (!profile.speak || !window.speechSynthesis) return;
+  const txt = navLabel(el);
+  if (!txt) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(txt);
+  u.lang = SPEECH[lang] || 'ko-KR';
+  speechSynthesis.speak(u);
+}
+function navClear() { clearTimeout(dwellT); if (navEl) navEl.classList.remove('hf-focus', 'hf-dwell'); navEl = null; }
 function navSet(el) {
   if (!el) return;
   navClear();
@@ -496,34 +539,38 @@ function navSet(el) {
   if (!el.matches('button, textarea, input, select') && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
   try { el.focus({ preventScroll: true }); } catch {}
   el.scrollIntoView({ block: 'center', inline: 'center', behavior: profile.reduceMotion ? 'auto' : 'smooth' });
+  navSpeak(el);
+  if (profile.dwell && profile.handsFree && !el.matches('textarea, input:not([type=checkbox])')) {
+    void el.offsetWidth;
+    el.classList.add('hf-dwell');
+    dwellT = setTimeout(() => { if (navEl === el) { el.classList.remove('hf-dwell'); navSelect(); } }, 2200);
+  }
 }
 function navStep(key) {
-  const items = navItems();
-  if (!items.length) return;
-  if (!navEl || !items.includes(navEl)) return navSet(items[0]);
-  if (navEl.matches('input[type=range]') && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+  if (navEl && navEl.matches('input[type=range]') && (key === 'ArrowLeft' || key === 'ArrowRight')) {
     key === 'ArrowLeft' ? navEl.stepDown() : navEl.stepUp();
     navEl.dispatchEvent(new Event('input', { bubbles: true }));
     return;
   }
-  const a = navEl.getBoundingClientRect();
-  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
-  const dx0 = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
-  const dy0 = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
-  let best = null, bs = Infinity;
-  for (const el of items) {
-    if (el === navEl) continue;
-    const r = el.getBoundingClientRect();
-    const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
-    if (dx * dx0 + dy * dy0 < 6) continue;
-    if (dx0 && Math.abs(dy) > Math.max(a.height, r.height) * 0.75) continue;
-    const gap = dx0 > 0 ? r.left - a.right : dx0 < 0 ? a.left - r.right : dy0 > 0 ? r.top - a.bottom : a.top - r.bottom;
-    const side = dx0 ? Math.max(0, r.top - a.bottom, a.top - r.bottom) : Math.max(0, r.left - a.right, a.left - r.right);
-    const sc = Math.max(0, gap) + side * 2.2 + Math.abs(dx0 ? dy : dx) * 0.05;
-    if (sc < bs) { bs = sc; best = el; }
+  const main = navScope() === 'main';
+  if (main && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    const i = TABS.indexOf($('.sc.on').dataset.s);
+    go(TABS[(i + (key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length]);
+    navClear();
+    setTimeout(() => navSet(navItems()[0]), 60);
+    return;
   }
-  if (best) navSet(best);
-  else if (dy0) window.scrollBy({ top: dy0 * 320, behavior: 'smooth' });
+  const items = navItems();
+  if (!items.length) return;
+  if (!navEl || !items.includes(navEl)) { navSet(items[0]); return coachEvent('move'); }
+  const n = items.indexOf(navEl) + (key === 'ArrowDown' || key === 'ArrowRight' ? 1 : -1);
+  if (n < 0 || n >= items.length) {
+    if (main) window.scrollTo({ top: n < 0 ? 0 : document.body.scrollHeight, behavior: 'smooth' });
+    else navSet(items[(n + items.length) % items.length]);
+    return;
+  }
+  navSet(items[n]);
+  coachEvent('move');
 }
 function navSelect() {
   const items = navItems();
@@ -539,15 +586,87 @@ function navSelect() {
 }
 function nav(type, key) {
   if (type === 'up') { if (navRep && navRep.key === key) { clearInterval(navRep.id); navRep = null; } return; }
-  if (key === ' ' || key === 'Space' || key === 'Enter') return navSelect();
+  if (key === ' ' || key === 'Space' || key === 'Enter') {
+    if (coachOn() && COACH[ci].wait && !(navEl && navEl.closest('#coCard'))) return coachNext();
+    return navSelect();
+  }
   if (!/^Arrow/.test(key)) return;
   navStep(key);
   if (type === 'down') { if (navRep) clearInterval(navRep.id); navRep = { key, id: setInterval(() => navStep(key), 750) }; }
 }
-function openIdeas() {
+let hb = [];
+function openIdeas(step) {
+  if (!step) hb = [];
+  const k = ['hbA', 'hbB', 'hbC', 'hbD'][hb.length];
+  if (!k) {
+    const s = t('hbSentence').replace('{a}', hb[0]).replace('{b}', hb[1]).replace('{c}', hb[2]).replace('{d}', hb[3]);
+    openSheet(`<h3>${t('hbMade')}</h3><p class="hb-sent">${esc(s)}</p><div class="hf-ideas"><button class="b bo full" data-hbgo="${esc(s)}">${t('hbGo')}</button><button class="b bg full" data-hbredo>${t('hbRedo')}</button></div>`);
+    return setTimeout(() => navSet(navItems()[0]), 50);
+  }
+  const head = `<p class="hb-step">${t('hbStep', hb.length + 1)}</p><h3>${t('hbT')[hb.length]}</h3>${hb.length ? `<p class="d">${esc(hb.join(' · '))}</p>` : ''}`;
+  const grid = `<div class="hb-grid">${t(k).map(([label, val]) => `<button class="b bg" data-hbpick="${esc(val)}">${esc(label)}</button>`).join('')}</div>`;
+  const foot = hb.length ? '' : `<button class="b bg full" data-hbpreset>${t('hbPreset')}</button>`;
+  openSheet(head + grid + foot);
+  setTimeout(() => navSet(navItems()[0]), 50);
+}
+function openPresets() {
   openSheet(`<h3>${t('hfIdeasT')}</h3><p class="d">${t('hfIdeasD')}</p><div class="hf-ideas">${t('hfIdeas').map(x => `<button class="b bg full" data-hfidea="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
   setTimeout(() => navSet(navItems()[0]), 50);
 }
+const COACH = [
+  { k: 'Hi', choose: true },
+  { k: 'Tabs', target: '.nav', wait: 'tab', need: 2 },
+  { k: 'Move', target: () => $('.sc.on .hero') || $('.sc.on'), wait: 'move', need: 2 },
+  { k: 'Press' },
+  { k: 'Voice', target: '#heroVoice' },
+  { k: 'Go', target: '[data-t=make]', last: true }
+];
+let ci = 0, cCount = 0;
+function coachShow(i) {
+  ci = i; cCount = 0;
+  const st = COACH[i];
+  $('#coach').classList.remove('hidden');
+  if (st.k === 'Go' || st.k === 'Voice' || st.k === 'Move') go('home');
+  const dots = COACH.map((_, x) => `<i class="${x === i ? 'on' : x < i ? 'done' : ''}"></i>`).join('');
+  const btns = st.choose
+    ? `<button class="co-b main" data-coach="head"><svg class="i"><use href="#i-face"/></svg>${t('coachHead')}</button><button class="co-b" data-coach="voice"><svg class="i"><use href="#i-mic"/></svg>${t('coachVoice')}</button><button class="co-b" data-coach="hand"><svg class="i"><use href="#i-hand"/></svg>${t('coachHand')}</button>`
+    : `<button class="co-b main" data-coach="next">${st.last ? t('coachDone') : t('coachNext')}</button>${st.last ? '' : `<button class="co-skip" data-coach="skip">${t('coachSkip')}</button>`}`;
+  $('#coCard').innerHTML = `<div class="co-dots">${dots}</div><p class="co-t">${t('coach' + st.k + 'T')}</p><p class="co-d">${t('coach' + st.k + 'D')}</p><div class="co-btns">${btns}</div>`;
+  setTimeout(coachPlace, 80);
+  if (!st.wait) setTimeout(() => navSet($('#coCard .co-b')), 120);
+  else navClear();
+  if (profile.speak && window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t('coach' + st.k + 'T') + '. ' + t('coach' + st.k + 'D')); u.lang = SPEECH[lang] || 'ko-KR'; speechSynthesis.speak(u); }
+}
+function coachPlace() {
+  if (!coachOn()) return;
+  const st = COACH[ci];
+  const tg = typeof st.target === 'function' ? st.target() : st.target ? $(st.target) : null;
+  const ring = $('#coRing'), card = $('#coCard');
+  if (!tg) { ring.style.cssText = 'left:50%;top:40%;width:0;height:0'; card.className = 'co-card mid'; return; }
+  const r = tg.getBoundingClientRect();
+  const pad = 8, top = Math.max(4, r.top - pad), h = Math.min(window.innerHeight - top - 4, r.height + pad * 2);
+  ring.style.cssText = `left:${r.left - pad}px;top:${top}px;width:${r.width + pad * 2}px;height:${h}px`;
+  card.className = 'co-card ' + (r.top + r.height / 2 > window.innerHeight / 2 ? 'top' : 'bottom');
+}
+function coachNext() {
+  if (ci + 1 >= COACH.length) return coachEnd(true);
+  coachShow(ci + 1);
+}
+function coachEnd(toMake) {
+  $('#coach').classList.add('hidden');
+  save('ap-coach', true);
+  navClear();
+  if (toMake) { go('make'); }
+  if (profile.handsFree) setTimeout(() => navSet(navItems()[0]), 120);
+}
+function coachEvent(type) {
+  if (!coachOn() || COACH[ci].wait !== type) return;
+  if (++cCount >= (COACH[ci].need || 1)) { const at = ci; setTimeout(() => { if (ci === at && coachOn()) coachNext(); }, 900); }
+}
+$('#listen').addEventListener('click', () => endDict(true));
+window.addEventListener('resize', coachPlace);
+window.addEventListener('scroll', coachPlace, { passive: true });
+
 async function setHandsFree(on) {
   profile.handsFree = on;
   if (on && !profile.head) profile.head = true;
@@ -576,7 +695,11 @@ async function toggleFace(force) {
   if (!profile.head && !profile.mouth && !profile.blink) { toast(t('camNeed')); return; }
   $('#cam').classList.remove('hidden');
   $('#pFace').classList.add('active');
-  face = face || new FaceControl(sendKey, s => { $('#camText').textContent = s.text; });
+  face = face || new FaceControl(sendKey, s => {
+    $('#camText').textContent = s.hold > 0.05 ? t('hfHold') : s.text;
+    $('#cam').style.setProperty('--hold', s.hold || 0);
+    $('#cam').classList.toggle('holding', s.hold > 0.05);
+  });
   try { await face.start($('#camVideo'), profile); }
   catch (e) {
     toast(t('camFail') + (e.name === 'NotAllowedError' ? t('camPerm') : e.message));
@@ -599,9 +722,10 @@ function openGame(g) {
 
 function closeGame() {
   appNav = false;
+  $('#player').classList.remove('menu-mode');
   navClear();
   if (!profile.handsFree) toggleFace(false);
-  if (vOn) toggleVoice(false);
+  else setTimeout(() => navSet(navItems()[0]), 300);
   $('#player').classList.add('hidden');
   $('#frame').srcdoc = '';
   current = null;
@@ -642,6 +766,8 @@ function settingsHtml() {
   ${row('head', t('sHead'))}
   ${row('mouth', t('sMouth'))}
   ${row('blink', t('sBlink'))}
+  ${row('speak', t('sSpeak'))}
+  ${row('dwell', t('sDwell'))}
   ${row('mirror', t('sMirror'))}
   ${row('flipV', t('sFlip'))}
   ${row('reduceMotion', t('sMotion'))}
@@ -663,10 +789,12 @@ function openSettings() {
 
 const VOICE = [
   [/왼쪽|왼|left|izquierda|左/i, 'ArrowLeft'], [/오른쪽|오른|right|derecha|右/i, 'ArrowRight'],
-  [/위로|위|up|arriba|上/i, 'ArrowUp'], [/아래로|아래|밑|down|abajo|下/i, 'ArrowDown'],
-  [/선택|확인|눌러|점프|시작|사기|팔기|내기|다음|좋아|스페이스|ok|okay|select|jump|go|start|yes|next|elegir|saltar|sí|empezar|決定|ジャンプ|スタート|次/i, ' ']
+  [/위로|위|이전|up|back|arriba|anterior|上|前/i, 'ArrowUp'], [/아래로|아래|밑|다음|down|next|abajo|siguiente|下|次/i, 'ArrowDown'],
+  [/선택|확인|눌러|점프|시작|사기|팔기|내기|좋아|스페이스|ok|okay|select|jump|go|start|yes|press|elegir|saltar|sí|empezar|決定|ジャンプ|スタート|押して/i, ' ']
 ];
-let vrec = null, vOn = false;
+const VTAB = [[/홈|home|inicio|ホーム/i, 'home'], [/발견|find|explorar|見つけ/i, 'find'], [/만들기|만들어|make|crear|作る/i, 'make'], [/같이|팀|together|team|juntos|一緒/i, 'team'], [/내 ?정보|프로필|profile|perfil|マイ/i, 'me']];
+const WAKE = /음성 ?인식|보이스|voice|reconocimiento|音声認識|音声/i;
+let vrec = null, vOn = false, dict = null;
 function voiceCmd(text) {
   const words = String(text).toLowerCase().split(/[\s,.!?]+/).filter(Boolean);
   const keys = [];
@@ -674,163 +802,69 @@ function voiceCmd(text) {
   keys.slice(0, 6).forEach((k, i) => setTimeout(() => sendKey('tap', k), i * 260));
   if (keys.length) toast('♪ ' + text);
 }
-async function toggleVoice(force) {
+function handleVoice(text) {
+  text = String(text).trim();
+  if (!text) return;
+  const w = text.match(WAKE);
+  if (w) return startDict(text.slice(w.index + w[0].length).trim());
+  if (/나가|메뉴|그만|닫기|뒤로 ?가|exit|menu|close|salir|cerrar|メニュー|閉じ|戻る/i.test(text)) return onMenu();
+  if (!current || appNav) {
+    if (shown('#coach') && /다음|next|siguiente|次/i.test(text)) return coachNext();
+    const tb = VTAB.find(([re]) => re.test(text));
+    if (tb && !shown('#sheetBg') && !shown('#auth')) { go(tb[1]); navClear(); setTimeout(() => navSet(navItems()[0]), 60); return toast('♪ ' + text); }
+  }
+  voiceCmd(text);
+}
+function startDict(rest) {
+  dict = { fin: rest || '', tm: null };
+  $('#listenText').textContent = dict.fin;
+  $('#listen').classList.remove('hidden');
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  dictTimer(dict.fin.length > 6 ? 2600 : 9000);
+}
+function dictTimer(ms) { clearTimeout(dict.tm); dict.tm = setTimeout(endDict, ms); }
+function endDict(cancel) {
+  if (!dict) return;
+  clearTimeout(dict.tm);
+  const text = dict.fin.trim();
+  dict = null;
+  $('#listen').classList.add('hidden');
+  if (cancel) return;
+  if (text.length < 3) return toast(t('vNothing'));
+  if (current) closeGame();
+  go('make');
+  $('#idea').value = text;
+  startCreate(text, null, true);
+}
+async function setVoice(on, quiet) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const on = force ?? !vOn;
-  if (!on) { vOn = false; try { vrec?.stop(); } catch {} vrec = null; $('#pVoice').classList.remove('on'); if (force === undefined) toast(t('voiceOff')); return; }
-  if (!SR) { toast(t('micNo')); return; }
-  if (!micOk) { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(x => x.stop()); micOk = true; } catch { toast(t('micPerm')); return; } }
-  vOn = true; $('#pVoice').classList.add('on'); toast(t('voiceOn'));
+  if (on && !SR) { toast(t('micNo')); on = false; }
+  if (on && !micOk) { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(x => x.stop()); micOk = true; } catch { toast(t('micPerm')); on = false; } }
+  profile.voice = on; save('ap-profile', profile);
+  vOn = on;
+  $('#pVoice').classList.toggle('on', on);
+  renderMe();
+  if (!on) { try { vrec?.stop(); } catch {} vrec = null; endDict(true); if (!quiet) toast(t('vOff')); return; }
+  if (!quiet) toast(t('vOn'));
   const start = () => {
     if (!vOn) return;
-    vrec = new SR(); vrec.lang = SPEECH[lang] || 'ko-KR'; vrec.continuous = true; vrec.interimResults = false;
-    vrec.onresult = e => { const r = e.results[e.results.length - 1]; if (r.isFinal) voiceCmd(r[0].transcript); };
-    vrec.onend = () => { if (vOn) setTimeout(start, 200); };
-    vrec.onerror = e => { if (e.error === 'not-allowed') { vOn = false; $('#pVoice').classList.remove('on'); toast(t('micPerm')); } };
+    vrec = new SR(); vrec.lang = SPEECH[lang] || 'ko-KR'; vrec.continuous = true; vrec.interimResults = true;
+    vrec.onresult = e => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i], tx = r[0].transcript;
+        if (dict) { if (r.isFinal) dict.fin = (dict.fin + ' ' + tx).trim(); else interim += tx; }
+        else if (r.isFinal) handleVoice(tx);
+      }
+      if (dict) { $('#listenText').textContent = (dict.fin + ' ' + interim).trim(); dictTimer(dict.fin || interim ? 2200 : 9000); }
+    };
+    vrec.onend = () => { if (vOn) setTimeout(start, 250); };
+    vrec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { vOn = false; profile.voice = false; save('ap-profile', profile); $('#pVoice').classList.remove('on'); renderMe(); toast(t('micPerm')); } };
     try { vrec.start(); } catch {}
   };
   start();
 }
-
-function openRemix() {
-  if (!current) return;
-  openSheet(`<h3>${t('remixT')}</h3><p class="d">${t('remixD')}</p>
-  <div class="chips">${t('remixChips').map(c => `<button class="chip rchip">${esc(c)}</button>`).join('')}</div>
-  <textarea id="remixText" placeholder="${esc(t('remixPh'))}"></textarea>
-  <p class="d" id="remixHint"></p>
-  <div class="rrow"><button class="ib" id="remixMic" aria-label="${esc(t('micAria'))}">${icon('mic')}</button><button class="b bo" id="remixGo">${icon('wand')}${t('remixGo')}</button></div>`);
-  $$('#sheet .rchip').forEach(c => c.onclick = () => doRemix(c.textContent));
-  $('#remixGo').onclick = () => doRemix($('#remixText').value);
-  $('#remixMic').onclick = () => toggleMic('#remixText', '#remixHint', '#remixMic');
-  setTimeout(() => $('#remixText')?.focus(), 100);
-}
-
-let remixing = false;
-async function doRemix(text) {
-  text = (text || '').trim();
-  if (!text || !current || remixing) return;
-  remixing = true;
-  const g = games.find(x => x.id === current.id) || current;
-  openSheet(`<h3>${t('remixing')}</h3><p class="d">"${esc(text)}"</p>`);
-  try {
-    let code, cfg = g.cfg;
-    if (g.template) {
-      cfg = { ...(g.cfg || {}), ...((await api('remix', { template: g.template, cfg: g.cfg || {}, idea: text })).cfg || {}) };
-      if (g.template === 'race3d' && cfg.hero && cfg.hero !== 'car') { g.template = 'run3d'; cfg.color = cfg.color || cfg.carColor; }
-      code = await tpl(g.template, cfg);
-    } else {
-      code = (await api('fix', { code: g.code, problems: ['User request, apply it fully while keeping everything else working: ' + text] })).code;
-    }
-    if (!code) throw new Error('empty');
-    const ng = { ...g, code, cfg, template: g.template, title: (cfg && cfg.title) || g.title, oneLine: (cfg && cfg.sub) || g.oneLine, remixes: (g.remixes || 0) + 1 };
-    games = [ng, ...games.filter(x => x.id !== g.id)];
-    save('ap-games', games);
-    closeSheet(); toast(t('remixDone'));
-    current = null; openGame(ng);
-  } catch (e) {
-    openSheet(`<h3>${t('remixFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
-  } finally { remixing = false; }
-}
-
-function openAuth() { go('me'); $('#auth').classList.remove('hidden'); fbInit(); }
-function closeAuth() { $('#auth').classList.add('hidden'); }
-
-const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
-let fb = null;
-async function fbInit() {
-  if (fb || !FIREBASE) return fb;
-  try {
-    const { initializeApp } = await import(FBV + 'firebase-app.js');
-    const A = await import(FBV + 'firebase-auth.js');
-    const auth = A.getAuth(initializeApp(FIREBASE));
-    try { await A.setPersistence(auth, A.browserLocalPersistence); } catch {}
-    fb = { A, auth };
-    A.onAuthStateChanged(auth, u => {
-      if (u) {
-        profile.user = { uid: u.uid, name: u.displayName || (u.email || '').split('@')[0] || t('player'), email: u.email || '', photo: u.photoURL || '', provider: (u.providerData[0] || {}).providerId || 'password' };
-        save('ap-profile', profile); renderAll();
-        if (!u.displayName) askNick();
-      } else if (profile.user) { profile.user = null; save('ap-profile', profile); renderAll(); }
-    });
-    A.getRedirectResult(auth).catch(() => {});
-  } catch (e) { fb = null; toast(t('authErr') + (e.message || '')); }
-  return fb;
-}
-function authMsg(e) {
-  const c = (e && e.code) || '';
-  if (/popup-closed|cancelled-popup/.test(c)) return '';
-  if (/wrong-password|invalid-credential|invalid-login/.test(c)) return t('authWrong');
-  if (/email-already-in-use/.test(c)) return t('authWrong');
-  if (/weak-password/.test(c)) return t('authWeak');
-  if (/invalid-email/.test(c)) return t('authEmailBad');
-  if (/unauthorized-domain/.test(c)) return t('authDomain');
-  if (/network/.test(c)) return t('authNet');
-  return t('authErr') + c.replace('auth/', '');
-}
-async function loginWith(prov) {
-  if (!FIREBASE) { toast(t('authNotReady')); return; }
-  const f = await fbInit(); if (!f) return;
-  if (prov === 'google') {
-    const p = new f.A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
-    try { await f.A.signInWithPopup(f.auth, p); closeAuth(); toast(t('welcome', pname())); }
-    catch (e) {
-      if (/popup-blocked|operation-not-supported/.test(e.code || '')) { try { await f.A.signInWithRedirect(f.auth, p); } catch (e2) { toast(authMsg(e2)); } return; }
-      const m = authMsg(e); if (m) toast(m);
-    }
-    return;
-  }
-  if (prov === 'email') return emailSheet();
-}
-function emailSheet() {
-  closeAuth();
-  openSheet(`<h3>${t('emailGo')}</h3><p class="d">${t('emailD')}</p>
-  <input id="em" type="email" autocomplete="email" placeholder="email@example.com" class="fld">
-  <input id="pw" type="password" autocomplete="current-password" placeholder="${esc(t('pwPh'))}" class="fld">
-  <p class="d" id="emErr" style="color:#ff8a8a;min-height:20px"></p>
-  <div class="two"><button class="b bg" id="emNew">${t('signUp')}</button><button class="b bo" id="emGo">${t('signIn')}</button></div>`);
-  const run = async create => {
-    const em = $('#em').value.trim(), pw = $('#pw').value;
-    $('#emErr').textContent = '';
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $('#emErr').textContent = t('authEmailBad'); return; }
-    if (pw.length < 6) { $('#emErr').textContent = t('authWeak'); return; }
-    const f = await fbInit(); if (!f) return;
-    try {
-      if (create) await f.A.createUserWithEmailAndPassword(f.auth, em, pw);
-      else await f.A.signInWithEmailAndPassword(f.auth, em, pw);
-      closeSheet(); if (f.auth.currentUser?.displayName) toast(t('welcome', pname()));
-    } catch (e) { $('#emErr').textContent = authMsg(e) || t('authErr'); }
-  };
-  $('#emGo').onclick = () => run(false);
-  $('#emNew').onclick = () => run(true);
-  setTimeout(() => $('#em').focus(), 100);
-}
-function askNick() {
-  openSheet(`<h3>${t('nickT')}</h3><input id="nick" maxlength="12" placeholder="${esc(t('nickPh'))}" class="fld"><div class="two"><button class="b bo" id="nickGo">${t('startBtn')}</button></div>`);
-  const go2 = async () => {
-    const n = ($('#nick').value || '').trim(); if (n.length < 2) { $('#nick').focus(); return; }
-    if (fb && fb.auth.currentUser) { try { await fb.A.updateProfile(fb.auth.currentUser, { displayName: n.slice(0, 12) }); } catch {} }
-    if (profile.user) profile.user.name = n.slice(0, 12);
-    save('ap-profile', profile); closeSheet(); renderAll(); toast(t('welcome', n));
-  };
-  $('#nickGo').onclick = go2;
-  $('#nick').onkeydown = e => { if (e.key === 'Enter') go2(); };
-  setTimeout(() => $('#nick').focus(), 100);
-}
-
-function openInvite() {
-  const msg = encodeURIComponent(t('inviteText') + ' ' + location.origin);
-  openSheet(`<h3>${t('inviteTitle')}</h3><p class="d">${t('inviteD')}</p>
-  ${navigator.share ? `<button class="menu-item" id="doShare"><span>${icon('link')}${t('inviteShare')}</span>${icon('chevron')}</button>` : ''}
-  <a class="menu-item" href="sms:?&body=${msg}"><span>${icon('doc')}${t('inviteSms')}</span>${icon('chevron')}</a>
-  <button class="menu-item" id="doCopy"><span>${icon('link')}${t('inviteCopy')}</span>${icon('chevron')}</button>
-  <div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
-}
-
-function openLang() {
-  openSheet(`<h3>${t('langT')}</h3>${LANGS.map(([k, n]) => `<button class="menu-item" data-lang="${k}"><span>${n}</span>${k === lang ? icon('check') : ''}</button>`).join('')}`);
-}
-
-let rec = null;
+function toggleVoice() { return setVoice(!vOn); }
 let micOk = false;
 async function toggleMic(target = '#idea', hintSel = '#micHint', btnSel = '#micBtn') {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -869,11 +903,28 @@ document.addEventListener('click', async e => {
   if (b.dataset.lang) { lang = b.dataset.lang; save('ap-lang', lang); closeSheet(); return renderAll(); }
   if (b.id === 'doShare') { try { await navigator.share({ title: 'Nod', text: t('inviteText'), url: location.origin }); } catch {} return; }
   if (b.id === 'doCopy') { try { await navigator.clipboard.writeText(t('inviteText') + ' ' + location.origin); toast(t('copied')); } catch { toast(location.origin); } return; }
-  if (b.id === 'focusIdea') return $('#idea').focus();
+  if (b.id === 'focusIdea') return profile.handsFree ? openIdeas() : $('#idea').focus();
   if (b.id === 'sendBtn') return startCreate($('#idea').value);
   if (b.id === 'micBtn') return toggleMic();
   if (b.id === 'openSettings') return openSettings();
   if (b.id === 'hfBtn') return setHandsFree(!profile.handsFree);
+  if (b.id === 'voBtn') return setVoice(!profile.voice);
+  if (b.id === 'coachBtn') return coachShow(0);
+  if (b.dataset.langpick) { lang = b.dataset.langpick; save('ap-lang', lang); renderAll(); if (vOn) { try { vrec?.stop(); } catch {} } if (coachOn()) coachShow(ci); return; }
+  if (b.id === 'heroVoice') { if (!vOn) await setVoice(true, true); if (vOn) startDict(''); return; }
+  if (b.id === 'heroPick' || b.id === 'heroPick2') { go('make'); return openIdeas(); }
+  if (b.id === 'heroType') { go('make'); return setTimeout(() => $('#idea').focus(), 80); }
+  if (b.dataset.coach) {
+    const c = b.dataset.coach;
+    if (c === 'skip') return coachEnd(false);
+    if (c === 'head') { await setHandsFree(true); return coachNext(); }
+    if (c === 'voice') { await setVoice(true, true); return coachShow(4); }
+    return coachNext();
+  }
+  if (b.dataset.hbpick) { hb.push(b.dataset.hbpick); return openIdeas(true); }
+  if (b.hasAttribute('data-hbredo')) return openIdeas();
+  if (b.hasAttribute('data-hbpreset')) return openPresets();
+  if (b.dataset.hbgo) { closeSheet(); $('#idea').value = b.dataset.hbgo; return startCreate(b.dataset.hbgo, null, true); }
   if (b.dataset.hfidea) { closeSheet(); $('#idea').value = b.dataset.hfidea; return startCreate(b.dataset.hfidea); }
   if (b.id === 'openMine') return go('make');
   if (b.id === 'editName' && isGuest()) return openAuth();
@@ -928,4 +979,6 @@ if (profile.user && !profile.user.uid) { profile.user = null; save('ap-profile',
 renderAll();
 go('home');
 if (profile.handsFree || /[?&]hf=1\b/.test(location.search)) setHandsFree(true);
+if (profile.voice) setVoice(true, true);
+if (!load('ap-coach', false)) setTimeout(() => coachShow(0), 500);
 (async () => { for (const g of games.filter(x => !x.id.startsWith('seed-') && !arts[x.id]).slice(0, 4)) await requestArt(g); })();
