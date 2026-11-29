@@ -15,9 +15,9 @@ const tkey = x => OLD_TAG[x] || x;
 
 const SEEDS = [
   { id: 'seed-idol', genre: 'grow', pal: 0, icon: 'mic', tags: ['head', 'touch', 'voice'], idea: '아이돌 연습생 7명을 100일 동안 키워서 데뷔시키는 육성 게임. 매일 훈련 종류를 고르면 능력치와 팬 수가 오르고, 100일째 데뷔 무대 점수가 나온다' },
-  { id: 'seed-stock', genre: 'sim', pal: 1, icon: 'chart', tags: ['touch', 'voice'], idea: '100만 원으로 가상 주식 3종목을 30일 동안 사고팔아 수익을 내는 게임. 하루가 지날 때마다 뉴스가 뜨고 가격이 변한다' },
-  { id: 'seed-tteok', genre: 'sim', pal: 2, icon: 'pot', tags: ['head', 'touch'], idea: '떡볶이 가게에서 손님 주문의 맵기 단계와 토핑을 골라 맞춰 내는 타이쿤 게임. 손님마다 성격이 다르다' },
-  { id: 'seed-race', genre: 'race', pal: 3, icon: 'car', tags: ['head', 'touch', 'together'], idea: '3차선 도로에서 좌우로 차선을 바꿔 장애물을 피하고 코인을 먹는 레이싱 게임. 갈수록 빨라진다' }
+  { id: 'seed-stock', genre: 'sim', pal: 1, icon: 'chart', tags: ['head', 'touch', 'voice'], idea: '100만 원으로 가상 주식 3종목을 30일 동안 사고팔아 수익을 내는 게임. 하루가 지날 때마다 뉴스가 뜨고 가격이 변한다' },
+  { id: 'seed-tteok', genre: 'sim', pal: 2, icon: 'pot', tags: ['head', 'touch', 'voice'], idea: '떡볶이 가게에서 손님 주문의 맵기 단계와 토핑을 골라 맞춰 내는 타이쿤 게임. 손님마다 성격이 다르다' },
+  { id: 'seed-race', genre: 'race', pal: 3, icon: 'car', tags: ['head', 'touch'], idea: '3차선 도로에서 좌우로 차선을 바꿔 장애물을 피하고 코인을 먹는 레이싱 게임. 갈수록 빨라진다' }
 ];
 const GENRES = ['all', 'grow', 'puzzle', 'race', 'sim'];
 
@@ -33,7 +33,8 @@ let arts = load('ap-art', {});
 let genre = 'all';
 let lang = load('ap-lang', null) || (LANGS.find(([k]) => (navigator.language || 'ko').startsWith(k)) || ['ko'])[0];
 const t = (k, n) => { const v = (T[lang] || T.ko)[k] ?? T.ko[k] ?? k; return typeof v === 'string' && n !== undefined ? v.replace('{n}', n) : v; };
-const pname = () => profile.name || t('player');
+const pname = () => profile.user ? profile.user.name : t('guest');
+const isGuest = () => !profile.user;
 let current = null;
 
 function toast(msg) {
@@ -60,7 +61,7 @@ function allGames() {
   const seeds = SEEDS.map(s => ({ ...s, ...(games.find(g => g.id === s.id) || {}), seed: true }));
   return [...mine.map(g => ({ ...g, mine: true })), ...seeds].map(g => {
     const tx = SEED_TEXT[g.id]?.[lang];
-    return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: plays[g.id] || 0, cover: covers[g.id] || g.cover };
+    return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: plays[g.id] || 0, cover: g.seed ? (arts[g.id] && covers[g.id] ? covers[g.id] : 'games/covers/' + g.id + '.jpg') : (covers[g.id] || g.cover) };
   });
 }
 
@@ -69,7 +70,7 @@ function fmt(n) { try { return new Intl.NumberFormat(lang, { notation: 'compact'
 function cardArt(g, mini) {
   const [bg, ink] = PALETTE[g.pal ?? 0];
   const count = `<span class="cnt">${icon('eye')}${fmt(g.plays)}</span>`;
-  const src = g.cover ? (g.cover.startsWith('data:image/') ? g.cover : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(g.cover)}`) : '';
+  const src = g.cover ? (/^(data:image\/|games\/)/.test(g.cover) ? g.cover : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(g.cover)}`) : '';
   const pic = src ? `<img alt="" src="${src}">` : icon(g.icon || 'game');
   return `<div class="art" style="background:${bg};color:${ink}">${mini ? '' : count}${pic}</div>`;
 }
@@ -84,12 +85,16 @@ function renderHome() {
 
 function renderFind() {
   const all = allGames();
-  const played = all.some(g => g.plays > 0);
+  const played = !isGuest() && all.some(g => g.plays > 0);
   const mine = profile.head || profile.mouth || profile.blink ? 'head' : 'touch';
   const fit = all.filter(g => (g.tags || []).includes(mine)).sort((a, b) => a.plays - b.plays);
   const mini = g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`;
-  $('#fitRow').innerHTML = played ? fit.slice(0, 6).map(mini).join('')
+  $('#fitRow').innerHTML = isGuest() ? `<div class="empty"><p class="t">${t('fitGuestT')}</p><p class="d">${t('fitGuestD')}</p><button class="b bo" id="login3">${t('loginBtn')}</button></div>`
+    : played ? fit.slice(0, 6).map(mini).join('')
     : `<div class="empty"><p class="t">${t('fitEmptyT')}</p><p class="d">${t('fitEmptyD')}</p><button class="b bo" data-t="home">${t('fitEmptyB')}</button></div>`;
+  $('#frT').textContent = isGuest() ? t('guestT') : t('friendsNoneT');
+  $('#frD').textContent = isGuest() ? t('guestD') : t('friendsNoneD');
+  $('#login2').style.display = isGuest() ? '' : 'none';
   $('#likeRow').innerHTML = `<div class="empty"><p class="t">${t('likeEmptyT')}</p><p class="d">${t('likeEmptyD')}</p></div>`;
 }
 
@@ -102,7 +107,9 @@ function renderMake() {
 
 function renderMe() {
   $('#pName').textContent = pname();
-  $('#pId').textContent = '@' + (profile.name || 'player').replace(/\s+/g, '').toLowerCase();
+  $('#pId').textContent = isGuest() ? t('guestCardT') : '@' + profile.user.name.replace(/\s+/g, '').toLowerCase();
+  $('#guestBox').style.display = isGuest() ? '' : 'none';
+  $('#logoutBtn').style.display = isGuest() ? 'none' : '';
   $('#langN').textContent = (LANGS.find(([k]) => k === lang) || LANGS[0])[1];
   $('#mineN').textContent = games.filter(g => !g.id.startsWith('seed-')).length;
 }
@@ -146,7 +153,7 @@ function bridgeMain(S) {
   window.addEventListener('message', function (e) { var d = e.data || {}; if (!d.ap) return; if (d.type === 'down') down(d.key); if (d.type === 'up') up(d.key); if (d.type === 'tap') tap(d.key); if (d.type === 'settings') { window.ANYPLAY.speed = d.speed; window.ANYPLAY.reduceMotion = d.reduceMotion; } });
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function txt(el) { return (el && (el.innerText || el.textContent) || '').replace(/\s+/g, ' ').trim(); }
-  function snap() { return [].map.call(document.querySelectorAll('.u-stat b,.u-big,.k-chip,.u-say b,.u-goal,.u-story,.u-seg .on,.u-item.on,.u-btn small'), txt).join(' | ').slice(0, 320); }
+  function snap() { return [].map.call(document.querySelectorAll('.u-stat b,.u-big,.k-chip,.u-say b,.u-goal,.u-story,.u-seg .on,.u-item.on,.u-btn small,.u-card h3,.desc small'), txt).join(' | ').slice(0, 320); }
   function small(c) { var o = document.createElement('canvas'), w = 320, h = Math.round(c.height * w / c.width) || 560; o.width = w; o.height = h; o.getContext('2d').drawImage(c, 0, 0, w, h); return o.toDataURL('image/jpeg', .62); }
   function shot(tag) {
     try {
@@ -424,6 +431,7 @@ function openGame(g) {
 
 function closeGame() {
   toggleFace(false);
+  if (vOn) toggleVoice(false);
   $('#player').classList.add('hidden');
   $('#frame').srcdoc = '';
   current = null;
@@ -434,9 +442,10 @@ async function playById(id) {
   const g = allGames().find(x => x.id === id);
   if (!g) return;
   if (g.code) return openGame(games.find(x => x.id === id) || g);
-  if (id === 'seed-stock') {
-    const cfg = {};
-    const code = await tpl('stock', cfg);
+  const SEED_TPL = { 'seed-stock': 'stock', 'seed-idol': 'idol', 'seed-tteok': 'tteok' };
+  if (SEED_TPL[id]) {
+    const cfg = { title: g.title, sub: g.oneLine };
+    const code = await tpl(SEED_TPL[id], cfg);
     if (code) {
       const s = { ...SEEDS.find(x => x.id === id), title: g.title, oneLine: g.oneLine, code, template: null, cfg: null, plays: 0, createdAt: Date.now() };
       games = [s, ...games.filter(x => x.id !== id)];
@@ -482,6 +491,37 @@ function openSettings() {
   });
 }
 
+const VOICE = [
+  [/왼쪽|왼|left|izquierda|左/i, 'ArrowLeft'], [/오른쪽|오른|right|derecha|右/i, 'ArrowRight'],
+  [/위로|위|up|arriba|上/i, 'ArrowUp'], [/아래로|아래|밑|down|abajo|下/i, 'ArrowDown'],
+  [/선택|확인|눌러|점프|시작|사기|팔기|내기|다음|좋아|스페이스|ok|okay|select|jump|go|start|yes|next|elegir|saltar|sí|empezar|決定|ジャンプ|スタート|次/i, ' ']
+];
+let vrec = null, vOn = false;
+function voiceCmd(text) {
+  const words = String(text).toLowerCase().split(/[\s,.!?]+/).filter(Boolean);
+  const keys = [];
+  words.forEach(w => { const m = VOICE.find(([re]) => re.test(w)); if (m) keys.push(m[1]); });
+  keys.slice(0, 6).forEach((k, i) => setTimeout(() => sendKey('tap', k), i * 260));
+  if (keys.length) toast('♪ ' + text);
+}
+async function toggleVoice(force) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const on = force ?? !vOn;
+  if (!on) { vOn = false; try { vrec?.stop(); } catch {} vrec = null; $('#pVoice').classList.remove('on'); if (force === undefined) toast(t('voiceOff')); return; }
+  if (!SR) { toast(t('micNo')); return; }
+  if (!micOk) { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(x => x.stop()); micOk = true; } catch { toast(t('micPerm')); return; } }
+  vOn = true; $('#pVoice').classList.add('on'); toast(t('voiceOn'));
+  const start = () => {
+    if (!vOn) return;
+    vrec = new SR(); vrec.lang = SPEECH[lang] || 'ko-KR'; vrec.continuous = true; vrec.interimResults = false;
+    vrec.onresult = e => { const r = e.results[e.results.length - 1]; if (r.isFinal) voiceCmd(r[0].transcript); };
+    vrec.onend = () => { if (vOn) setTimeout(start, 200); };
+    vrec.onerror = e => { if (e.error === 'not-allowed') { vOn = false; $('#pVoice').classList.remove('on'); toast(t('micPerm')); } };
+    try { vrec.start(); } catch {}
+  };
+  start();
+}
+
 function openRemix() {
   if (!current) return;
   openSheet(`<h3>${t('remixT')}</h3><p class="d">${t('remixD')}</p>
@@ -520,6 +560,17 @@ async function doRemix(text) {
   } catch (e) {
     openSheet(`<h3>${t('remixFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
   } finally { remixing = false; }
+}
+
+function openAuth() { $('#auth').classList.remove('hidden'); }
+function closeAuth() { $('#auth').classList.add('hidden'); }
+function askNick(prov) {
+  closeAuth();
+  openSheet(`<h3>${t('nickT')}</h3><input id="nick" maxlength="12" placeholder="${esc(t('nickPh'))}" style="width:100%;height:52px;border-radius:14px;border:1px solid #444441;background:#1c1c1a;color:#fff;font:inherit;font-size:17px;padding:0 14px;margin:12px 0"><div class="two"><button class="b bo" id="nickGo">${t('startBtn')}</button></div>`);
+  const go2 = () => { const n = ($('#nick').value || '').trim(); if (n.length < 2) { $('#nick').focus(); return; } profile.user = { name: n.slice(0, 12), provider: prov, at: Date.now() }; save('ap-profile', profile); closeSheet(); renderAll(); toast(t('welcome', n)); };
+  $('#nickGo').onclick = go2;
+  $('#nick').onkeydown = e => { if (e.key === 'Enter') go2(); };
+  setTimeout(() => $('#nick').focus(), 100);
 }
 
 function openInvite() {
@@ -565,8 +616,11 @@ document.addEventListener('click', async e => {
   if (b.dataset.play) return playById(b.dataset.play);
   if (b.hasAttribute('data-close')) return closeSheet();
   if (b.classList.contains('soon') || b.id === 'quick' || b.id === 'roomMake' || b.id === 'roomCode') return toast(t('roomSoon'));
-  if (b.id === 'login') return toast(t('loginSoon'));
-  if (b.id === 'invite' || b.id === 'shareProfile') return openInvite();
+  if (b.id === 'login' || b.id === 'login2' || b.id === 'login3') return openAuth();
+  if (b.id === 'authClose') return closeAuth();
+  if (b.dataset.prov) return askNick(b.dataset.prov);
+  if (b.id === 'logoutBtn') { profile.user = null; save('ap-profile', profile); renderAll(); return toast(t('loggedOut')); }
+  if (b.id === 'invite' || b.id === 'shareProfile') { if (isGuest()) { toast(t('needLogin')); return go('me'); } return openInvite(); }
   if (b.id === 'openLang') return openLang();
   if (b.dataset.lang) { lang = b.dataset.lang; save('ap-lang', lang); closeSheet(); return renderAll(); }
   if (b.id === 'doShare') { try { await navigator.share({ title: 'Nod', text: t('inviteText'), url: location.origin }); } catch {} return; }
@@ -576,13 +630,15 @@ document.addEventListener('click', async e => {
   if (b.id === 'micBtn') return toggleMic();
   if (b.id === 'openSettings') return openSettings();
   if (b.id === 'openMine') return go('make');
+  if (b.id === 'editName' && isGuest()) return openAuth();
   if (b.id === 'editName') {
     const n = window.prompt(t('nameAsk'), pname());
-    if (n && n.trim()) { profile.name = n.trim().slice(0, 20); save('ap-profile', profile); renderMe(); }
+    if (n && n.trim()) { profile.user.name = n.trim().slice(0, 12); save('ap-profile', profile); renderMe(); }
     return;
   }
   if (b.id === 'pBack') return closeGame();
   if (b.id === 'pFace') return toggleFace();
+  if (b.id === 'pVoice') return toggleVoice();
   if (b.id === 'pRemix') return openRemix();
   if (b.id === 'camRe') return face?.recalibrate();
   if (b.id === 'pSave' && current) {
@@ -610,7 +666,7 @@ window.addEventListener('message', e => {
 
 $('#sheetBg').addEventListener('click', e => { if (e.target.id === 'sheetBg') closeSheet(); });
 $('#idea').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); startCreate($('#idea').value); } });
-document.addEventListener('keydown', e => { if (e.target && e.target.id === 'remixText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doRemix(e.target.value); return; } if (e.key === 'Escape') { if (!$('#sheetBg').classList.contains('hidden')) closeSheet(); else if (current) closeGame(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#auth').classList.contains('hidden')) return closeAuth(); if (e.target && e.target.id === 'remixText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doRemix(e.target.value); return; } if (e.key === 'Escape') { if (!$('#sheetBg').classList.contains('hidden')) closeSheet(); else if (current) closeGame(); } });
 
 renderAll();
 go('home');

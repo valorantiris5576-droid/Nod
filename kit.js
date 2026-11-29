@@ -421,7 +421,7 @@
     ".u-face i{position:absolute;left:50%;bottom:12px;width:16px;height:8px;margin-left:-8px;border:3px solid #6b3418;border-top:0;border-radius:0 0 12px 12px}",
     ".u-face.sad i{bottom:10px;border:3px solid #6b3418;border-bottom:0;border-radius:12px 12px 0 0}",
     ".u-face.wow i{width:10px;height:10px;margin-left:-5px;border:3px solid #6b3418;border-radius:50%}",
-    ".u-face.happy:before,.u-face.happy:after{height:4px;top:23px;border-radius:4px 4px 0 0;background:transparent;border:3px solid #3a2414;border-bottom:0;width:9px}",
+    
     ".u-say{flex:1;min-width:0}.u-say b{display:block;font-size:17px;font-weight:900}.u-say small{display:block;font-size:13px;opacity:.6;margin-top:3px}",
     ".u-story{padding:16px;border-radius:20px;background:rgba(20,14,30,.82);border:1px solid rgba(255,255,255,.12);font-size:19px;font-weight:800;line-height:1.5;margin-bottom:10px;min-height:64px}",
     ".u-coach{position:relative;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:rgba(250,204,21,.08);border:1.5px solid rgba(250,204,21,.5);font-weight:700;font-size:15px;margin:10px 0;animation:ucoach 1.6s ease-in-out infinite}",

@@ -1,0 +1,184 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+.cust{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.08)}
+.cust.first{border-color:var(--acc);background:rgba(255,255,255,.09)}
+.cust .u-face{width:44px;height:44px;border-radius:14px}
+.cust .u-face:before,.cust .u-face:after{top:16px}.cust .u-face:before{left:12px}.cust .u-face:after{right:12px}
+.cust .u-face i{bottom:9px}
+.order{flex:1;min-width:0}.order b{display:block;font-size:16px}.order small{display:block;font-size:13px;opacity:.75;margin-top:2px}
+.order .u-prog{height:6px;margin-top:6px}
+.pat-low .u-prog i{background:linear-gradient(90deg,#ef4444,#f97316)!important}
+.bowl{display:flex;align-items:center;gap:14px}
+.pot{width:92px;height:92px;border-radius:50%;flex:0 0 auto;position:relative;background:radial-gradient(circle at 50% 40%,var(--sauce,#e8432b) 55%,#b9bfce 57%,#eef1f6 70%,#9aa1b2);box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.pot i{position:absolute;width:26px;height:10px;border-radius:6px;background:#fff3e0;box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.pot i:nth-child(1){left:22px;top:30px;transform:rotate(20deg)}.pot i:nth-child(2){left:44px;top:42px;transform:rotate(-30deg)}.pot i:nth-child(3){left:30px;top:54px;transform:rotate(60deg)}
+.pot .tp{position:absolute;display:none;border-radius:4px}
+.pot .tp.ch{left:50px;top:24px;width:22px;height:22px;background:#facc15;display:var(--ch,none)}
+.pot .tp.ok{left:16px;top:50px;width:30px;height:12px;background:#f4d6a0;border-radius:6px;display:var(--ok,none)}
+.pot .tp.eg{left:52px;top:52px;width:20px;height:24px;border-radius:50%;background:radial-gradient(circle at 50% 55%,#fbbf24 35%,#fff 38%);display:var(--eg,none)}
+.desc b{display:block;font-size:20px}.desc small{opacity:.7}
+.tops{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.tops button{height:54px;border-radius:14px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#fff;font:inherit;font-weight:800;font-size:16px}
+.tops button.on{border-color:#4ade80;color:#4ade80;background:rgba(74,222,128,.08)}
+.tops button.on:before{content:'+ '}
+.clock{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<script>
+const CFG = Object.assign({ title: '분식왕 떡볶이', sub: '맵기 맞추고 단골 만들기', color: '#f97316' }, window.GAME_CONFIG || {});
+const SPICE = ['순한맛', '보통맛', '매운맛'];
+const SAUCE = ['#f28b4b', '#e8432b', '#b3171b'];
+const TOPS = ['치즈', '어묵', '계란'];
+const NAMES = ['교복 손님', '회사원', '배달 기사님', '할머니', '대학생', '운동 끝난 손님', '단골 아저씨', '먹방 유튜버'];
+const DAYS = [{ len: 75, gap: 9, pat: 30, label: '1일차 · 오픈 날' }, { len: 80, gap: 7.5, pat: 27, label: '2일차 · 입소문' }, { len: 85, gap: 6.5, pat: 25, label: '3일차 · 먹방 유튜버 방문', vip: true }];
+let S, timer = null;
+function fresh() { return { day: 0, t: 0, money: 0, rep: 5, combo: 0, served: 0, q: [], spawn: 1, spice: 1, tops: new Set(), step: 0, up: { pat: 1, tip: 1 }, running: false }; }
+S = fresh();
+
+K.ui.mount({
+  color: CFG.color,
+  tabs: [{ id: 'k', label: '주방', icon: 'home', on: true }, { id: 'u', label: '업그레이드', icon: 'shop', lock: true }, { id: 'r', label: '단골', icon: 'star', lock: true }],
+  onTab: (id, locked) => { if (locked) return K.sfx.click('하루 영업을 마치면 열려요'); K.ui.tab(id); },
+  html: `
+  <div class="u-top"><div class="u-logo">분</div><div class="u-title"><b id="dayT">1일차 · 오픈 날</b><div class="u-prog"><i id="tp" style="width:0%"></i></div></div><div class="clock" id="clock">0:00</div></div>
+  <div class="u-stats"><div class="u-stat"><small>오늘 매출</small><b id="money">0원</b></div><div class="u-stat"><small>평점</small><b id="rep" class="u-good">5.0</b></div><div class="u-stat"><small>콤보</small><b id="combo">0</b></div></div>
+  <div class="u-goal"><span class="u-grow">오늘 목표 매출 <b id="goalv">30,000원</b></span><div class="u-prog"><i id="gp" style="width:0%"></i></div></div>
+  <div class="u-card"><div class="u-row u-between"><b>주문 대기</b><span class="u-dim" id="qn">0명</span></div><div class="u-list" id="queue" style="margin-top:10px"></div></div>
+  <div class="u-card"><div class="bowl"><div class="pot" id="pot"><i></i><i></i><i></i><span class="tp ch"></span><span class="tp ok"></span><span class="tp eg"></span></div><div class="desc"><b id="bowlT">보통맛</b><small id="bowlS">토핑 없음</small></div></div>
+    <div class="u-seg" id="seg"><button data-s="0">순한맛</button><button data-s="1" class="on">보통맛</button><button data-s="2">매운맛</button></div>
+    <div class="tops" id="tops"><button data-t="치즈">치즈</button><button data-t="어묵">어묵</button><button data-t="계란">계란</button></div>
+    <div class="u-btns"><button class="u-btn pri" id="serve">내기<small>맨 위 손님에게</small></button><button class="u-btn" id="clear">다시 담기<small>토핑 비우기</small></button></div></div>
+  <div class="u-card u-row"><div class="u-face happy" id="face"><i></i></div><div class="u-say"><b id="line">불 켰다. 오늘도 맛있게 가 보자.</b><small id="sub">사장님 · 주문표를 잘 봐요</small></div></div>`
+});
+
+const $ = s => K.ui.root().querySelector(s);
+const fmt = n => Math.round(n).toLocaleString();
+const GOAL = [30000, 45000, 60000];
+const D = () => DAYS[S.day];
+
+function newCust() {
+  const vip = D().vip && Math.random() < .25;
+  const tops = TOPS.filter(() => Math.random() < .45);
+  const pat = D().pat * S.up.pat * (vip ? .8 : 1);
+  return { name: vip ? '먹방 유튜버' : NAMES[Math.floor(Math.random() * (NAMES.length - 1))], spice: Math.floor(Math.random() * 3), tops, pat, max: pat, vip };
+}
+
+function bowlRender() {
+  const pot = $('#pot');
+  pot.style.setProperty('--sauce', SAUCE[S.spice]);
+  pot.style.setProperty('--ch', S.tops.has('치즈') ? 'block' : 'none');
+  pot.style.setProperty('--ok', S.tops.has('어묵') ? 'block' : 'none');
+  pot.style.setProperty('--eg', S.tops.has('계란') ? 'block' : 'none');
+  $('#bowlT').textContent = SPICE[S.spice];
+  $('#bowlS').textContent = S.tops.size ? [...S.tops].join(' · ') : '토핑 없음';
+  K.ui.root().querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', +b.dataset.s === S.spice));
+  K.ui.root().querySelectorAll('#tops button').forEach(b => b.classList.toggle('on', S.tops.has(b.dataset.t)));
+  $('#serve').disabled = !S.q.length || !S.running;
+}
+
+function queueRender() {
+  $('#qn').textContent = S.q.length + '명';
+  $('#queue').innerHTML = S.q.length ? S.q.map((c, i) => `<div class="cust ${i === 0 ? 'first' : ''} ${c.pat / c.max < .35 ? 'pat-low' : ''}"><div class="u-face ${c.pat / c.max < .35 ? 'sad' : c.vip ? 'wow' : 'happy'}"><i></i></div><div class="order"><b>${i === 0 ? '지금 손님 · ' : ''}${c.name}</b><small>${SPICE[c.spice]} · ${c.tops.length ? c.tops.join(' · ') : '토핑 없이'}${c.vip ? ' · 팁 2배' : ''}</small><div class="u-prog"><i style="width:${Math.max(0, c.pat / c.max * 100)}%"></i></div></div></div>`).join('')
+    : '<p class="u-dim" style="padding:6px 2px">손님을 기다리는 중…</p>';
+}
+
+function stats() {
+  K.ui.count('#money', S.money, { suf: '원' });
+  const r = $('#rep'); r.textContent = S.rep.toFixed(1); r.className = S.rep >= 4 ? 'u-good' : S.rep >= 2.5 ? '' : 'u-up';
+  $('#combo').textContent = S.combo ? 'x' + Math.min(3, 1 + Math.floor(S.combo / 3)) + ' (' + S.combo + ')' : '0';
+  $('#gp').style.width = Math.min(100, S.money / GOAL[S.day] * 100) + '%';
+}
+
+function say(text, mood, sub) { K.ui.say('#line', text); K.ui.face('#face', mood); if (sub != null) $('#sub').textContent = sub; }
+
+function serve() {
+  if (!S.running || !S.q.length) { K.sfx.click('기다리는 손님이 없어요'); return; }
+  const c = S.q[0];
+  const ok = c.spice === S.spice && c.tops.length === S.tops.size && c.tops.every(x => S.tops.has(x));
+  S.q.shift();
+  if (ok) {
+    S.combo++; S.served++;
+    const mult = Math.min(3, 1 + Math.floor(S.combo / 3));
+    const base = 4000 + c.tops.length * 1000;
+    const tip = Math.round(2000 * (c.pat / c.max) * S.up.tip * (c.vip ? 2 : 1));
+    const got = (base + tip) * mult;
+    S.money += got; S.rep = Math.min(5, S.rep + .1);
+    K.sfx.coin('정답 +' + fmt(got) + '원');
+    say(c.vip ? '방송에서 맛있다고 했어! 손님 몰려온다!' : mult > 1 ? `손이 안 보인다! 콤보 x${mult}` : '딱 그 맛이에요, 감사합니다!', c.vip ? 'wow' : 'happy', `기본 ${fmt(base)} + 팁 ${fmt(tip)}${mult > 1 ? ' · x' + mult : ''}`);
+    if (c.vip) S.rep = Math.min(5, S.rep + .4);
+  } else {
+    S.combo = 0; S.rep = Math.max(0, S.rep - .5);
+    const want = `${SPICE[c.spice]} · ${c.tops.length ? c.tops.join(' · ') : '토핑 없이'}`;
+    K.sfx.hit('주문이랑 달라요');
+    say('어… 제가 시킨 거랑 다른데요.', 'sad', '주문: ' + want);
+  }
+  S.tops = new Set();
+  if (S.step === 3) { S.step = 4; K.ui.coach(null); }
+  bowlRender(); queueRender(); stats();
+  if (S.rep <= 0) endDay(true);
+}
+
+function tick() {
+  if (!S.running) return;
+  const dt = .25 * ((window.ANYPLAY && window.ANYPLAY.speed) || 1);
+  S.t += dt;
+  S.spawn -= dt;
+  if (S.spawn <= 0 && S.q.length < 3) { S.q.push(newCust()); S.spawn = D().gap * (0.8 + Math.random() * .4); K.sfx.click('손님이 왔어요'); bowlRender(); }
+  let left = false;
+  S.q.forEach(c => { c.pat -= dt; });
+  while (S.q.length && S.q[0].pat <= 0) { S.q.shift(); left = true; }
+  for (let i = S.q.length - 1; i > 0; i--) if (S.q[i].pat <= 0) { S.q.splice(i, 1); left = true; }
+  if (left) { S.combo = 0; S.rep = Math.max(0, S.rep - .5); K.sfx.hit('손님이 기다리다 갔어요'); say('너무 오래 기다리게 했나 봐…', 'sad', '평점 -0.5'); }
+  const remain = Math.max(0, D().len - S.t);
+  $('#clock').textContent = Math.floor(remain / 60) + ':' + String(Math.floor(remain % 60)).padStart(2, '0');
+  $('#tp').style.width = Math.min(100, S.t / D().len * 100) + '%';
+  queueRender(); stats(); bowlRender();
+  if (S.rep <= 0) return endDay(true);
+  if (remain <= 0) endDay(false);
+}
+
+async function endDay(fail) {
+  S.running = false; clearInterval(timer);
+  const hit = S.money >= GOAL[S.day];
+  if (fail || (S.day === DAYS.length - 1)) {
+    const total = (S.total || 0) + S.money;
+    await K.screen({ title: fail ? '가게 문을 닫았어요' : '3일 영업 끝', sub: `총 매출 ${fmt(total)}원 · 손님 ${S.served}명 · 평점 ${S.rep.toFixed(1)}`, score: total, best: K.best(total), color: CFG.color });
+    S = fresh(); startDay(); return;
+  }
+  S.total = (S.total || 0) + S.money;
+  if (S.day === 0) { K.ui.unlock('u'); S.up.pat = 1.2; }
+  if (S.day === 1) { K.ui.unlock('r'); S.up.tip = 1.5; }
+  await K.screen({ title: `${S.day + 1}일차 정산`, sub: (hit ? '목표 달성! ' : '목표는 못 넘었지만 내일이 있어요. ') + `매출 ${fmt(S.money)}원 · 평점 ${S.rep.toFixed(1)}`, button: S.day === 0 ? '큰 냄비로 업그레이드 (손님이 더 오래 기다려요)' : '단골 쿠폰 시작 (팁 1.5배)', color: CFG.color });
+  S.day++; S.money = 0; S.combo = 0; S.t = 0; S.q = []; S.spawn = 1;
+  startDay();
+}
+
+function startDay() {
+  $('#dayT').textContent = D().label;
+  $('#goalv').textContent = fmt(GOAL[S.day]) + '원';
+  S.running = true; S.spice = 1; S.tops = new Set();
+  bowlRender(); queueRender(); stats();
+  if (D().vip) say('오늘 먹방 유튜버가 온대. 그 손님은 팁이 두 배야!', 'wow', '3일차 · 마지막 날');
+  else if (S.day === 1) say('어제 손님들이 소문을 냈나 봐. 더 빨리 온다!', 'happy', '2일차');
+  clearInterval(timer); timer = setInterval(tick, 250);
+}
+
+K.ui.root().querySelectorAll('#seg button').forEach(b => b.onclick = () => { S.spice = +b.dataset.s; bowlRender(); K.sfx.click(); if (S.step === 1) { S.step = 2; K.ui.coach('#tops button', '② 주문표에 있는 토핑을 담아요. 없으면 그냥 넘어가요'); } });
+K.ui.root().querySelectorAll('#tops button').forEach(b => b.onclick = () => { const t = b.dataset.t; S.tops.has(t) ? S.tops.delete(t) : S.tops.add(t); bowlRender(); K.sfx.click(); if (S.step === 2) { S.step = 3; K.ui.coach('#serve', '③ 다 담았으면 내기!'); } });
+$('#serve').onclick = serve;
+$('#clear').onclick = () => { S.tops = new Set(); bowlRender(); K.sfx.click('다시 담아요'); };
+
+(async () => {
+  bowlRender(); queueRender(); stats();
+  await K.screen({ title: CFG.title, sub: CFG.sub + ' · 3일 영업', controls: [['ArrowDown', '맵기와 토핑 고르기'], ['Space', '선택하고 내기']], color: CFG.color });
+  S.step = 1; startDay();
+  K.ui.coach('#seg button', '① 맨 위 손님 주문을 보고 맵기를 골라요');
+})();
+</script>
+</body>
+</html>

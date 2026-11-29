@@ -1,31 +1,30 @@
-
 export const LANGS = [['ko', '한국어'], ['en', 'English'], ['es', 'Español'], ['ja', '日本語']];
 export const SPEECH = { ko: 'ko-KR', en: 'en-US', es: 'es-ES', ja: 'ja-JP' };
 
 export const SEED_TEXT = {
   'seed-idol': {
-    ko: ['거리에서 무대까지', '연습생 7명, 데뷔까지 100일'],
-    en: ['Street to Stage', '7 trainees, 100 days to debut'],
-    es: ['De la calle al escenario', '7 aprendices, 100 días para debutar'],
-    ja: ['路上からステージへ', '練習生7人、デビューまで100日']
+    ko: ['D-100 데뷔 프로젝트', '연습생 4명, 데뷔 무대까지 100일'],
+    en: ['D-100 Debut Project', '4 trainees, 100 days to the debut stage'],
+    es: ['Proyecto debut D-100', '4 aprendices, 100 días para debutar'],
+    ja: ['D-100 デビュープロジェクト', '練習生4人、デビューまで100日']
   },
   'seed-stock': {
-    ko: ['한강 가거나 한강 뷰', '100만 원으로 시작하는 주식'],
-    en: ['Sink or Skyline', 'Start trading with $1,000'],
-    es: ['Todo o nada', 'Invierte desde 1.000 dólares'],
-    ja: ['一発逆転マーケット', '10万円から始める株']
+    ko: ['반지하 탈출 투자', '100만 원으로 한강 뷰까지'],
+    en: ['Basement to Skyline', 'Trade your way from a basement to a river view'],
+    es: ['Del sótano al río', 'Invierte para salir del sótano'],
+    ja: ['半地下から一発逆転', '100万ウォンでリバービューへ']
   },
   'seed-tteok': {
-    ko: ['떡볶이 장인', '주문 밀리기 전에 맵기 맞추기'],
-    en: ['Tteokbokki Master', 'Match the spice before orders pile up'],
-    es: ['Maestro del tteokbokki', 'Acierta el picante antes de que lleguen más pedidos'],
-    ja: ['トッポッキ職人', '注文がたまる前に辛さを合わせよう']
+    ko: ['분식왕 떡볶이', '맵기 맞추고 단골 만들기'],
+    en: ['Spicy Rice Cake Shop', 'Match the spice, win regulars'],
+    es: ['Puesto de tteokbokki', 'Acierta el picante y gana clientes'],
+    ja: ['トッポッキ屋さん', '辛さを合わせて常連をつくろう']
   },
   'seed-race': {
-    ko: ['한 고개 레이싱', '고개 기울여 커브 돌기'],
-    en: ['Nod Racer', 'Tilt your head to take the turns'],
-    es: ['Carrera de cabeza', 'Inclina la cabeza para girar'],
-    ja: ['うなずきレーサー', '首をかしげてカーブを曲がれ']
+    ko: ['노을 고속도로', '고개로 핸들 꺾는 3D 레이싱'],
+    en: ['Sunset Highway', '3D racing you steer with your head'],
+    es: ['Autopista al atardecer', 'Carreras 3D con la cabeza'],
+    ja: ['夕焼けハイウェイ', '首でハンドルを切る3Dレース']
   }
 };
 
@@ -37,7 +36,7 @@ export const T = {
     emptyGenre: '아직 이 장르 게임이 없어요. 만들기에서 첫 게임을 만들어 보세요.',
     spEyebrow: '이번 주 특집', spBig: '한 손으로 끝내는 게임', spSmall: '지하철에서도, 누워서도',
     fitSec: '나한테 맞는 게임', fitSub: '내 조작 기준', likeSec: '취향이 비슷한 사람들이 좋아함', more: '더보기',
-    chSec: '오늘의 도전', chRank: '순위 보기', chTitle: '한 고개 레이싱 · 1코스', chSub: '아직 기록이 없어요 · 1등 자리 비어 있음', chGo: '도전',
+    chSec: '오늘의 도전', chRank: '순위 보기', chTitle: '노을 고속도로 · 1코스', chSub: '아직 기록이 없어요 · 1등 자리 비어 있음', chGo: '도전',
     fitEmptyT: '아직 당신을 잘 몰라요', fitEmptyD: '한 판만 해 주면, 당신 손과 얼굴에 딱 맞는 게임을 골라 올게요', fitEmptyB: '한 판 하러 가기',
     likeEmptyT: '취향 친구를 찾는 중…', likeEmptyD: '지금은 당신이 1호 플레이어예요. 사람들이 모이면 여기가 채워져요',
     myGames: '내 게임', count: '{n}개', newGame: '새 게임', ideaPh: '어떤 게임을 만들까요?', micAria: '음성으로 말하기', sendAria: '보내기',
@@ -69,6 +68,11 @@ export const T = {
     exT: '이 게임은 이렇게 만들어졌어요', exLoading: 'AI가 코드를 읽고 쉽게 설명하는 중…', exFail: '설명을 못 했어요',
     remixA: '말로 바꾸기', remixT: '말 한마디로 바꾸기', remixD: '마이크를 누르고 말하거나 적어요. 몇 초면 바뀌어요', remixPh: '예: 밤으로 바꾸고 더 빠르게', remixGo: '바꾸기', remixing: 'AI가 게임을 바꾸는 중…', remixDone: '바뀌었어요', remixFail: '바꾸지 못했어요: ',
     remixChips: ['밤으로 바꿔줘', '더 빠르게', '눈 오는 곳으로', '말 타고 달리기', '노을 지는 도시로', '차를 파란색으로'],
+    guest: '게스트', guestCardT: '게스트로 둘러보는 중', guestCardD: '로그인하면 만든 게임, 기록, 친구가 저장돼요', needLogin: '게스트는 친구를 초대할 수 없어요. 로그인해 주세요',
+    authT: 'Nod에 오신 걸 환영해요', authD: '말로 만들고, 고개로 플레이해요', google: 'Google로 계속하기', orWith: '다른 방법으로 계속하기', kakao: '카카오', email: '이메일', terms: '계속하면 이용약관과 개인정보처리방침에 동의하게 돼요', help: '도움이 필요해요',
+    nickT: '닉네임을 정해 주세요', nickPh: '2~12자', startBtn: '시작하기', welcome: '{n}님, 환영해요', logout: '로그아웃', loggedOut: '로그아웃했어요',
+    fitGuestT: '로그인하면 골라 드려요', fitGuestD: '내 조작 방법과 플레이 기록을 보고, 나한테 딱 맞는 게임만 모아 드려요', friendsNoneT: '아직 친구가 없어요', friendsNoneD: '친구를 초대하면 여기에서 같이 할 수 있어요',
+    voiceA: '음성 조작', voiceOn: '음성 조작 켜짐 · "왼쪽", "오른쪽", "선택"이라고 말해요', voiceOff: '음성 조작 꺼짐',
     langT: '언어 선택', player: '플레이어',
     inviteTitle: '친구 초대하기', inviteD: '보내고 싶은 방법을 골라요', inviteShare: '카톡·앱으로 보내기', inviteSms: '문자로 보내기', inviteCopy: '링크 복사',
     inviteText: 'Nod에서 같이 게임 만들자! 말 한마디로 게임이 만들어지고, 고개로도 할 수 있어'
@@ -80,7 +84,7 @@ export const T = {
     emptyGenre: 'No games in this genre yet. Make the first one in Create.',
     spEyebrow: 'This week', spBig: 'Games you can finish with one hand', spSmall: 'On the subway, or lying in bed',
     fitSec: 'Games that fit you', fitSub: 'Based on your controls', likeSec: 'Loved by players like you', more: 'More',
-    chSec: "Today's challenge", chRank: 'Leaderboard', chTitle: 'Nod Racer · Track 1', chSub: 'No records yet · the #1 spot is open', chGo: 'Play',
+    chSec: "Today's challenge", chRank: 'Leaderboard', chTitle: 'Sunset Highway · Track 1', chSub: 'No records yet · the #1 spot is open', chGo: 'Play',
     fitEmptyT: "We don't know you yet", fitEmptyD: "Play just one game and we'll find the ones that fit your hands and face", fitEmptyB: 'Play a game',
     likeEmptyT: 'Looking for your game twins…', likeEmptyD: "Right now you're player #1. This fills up as more people join",
     myGames: 'My games', count: '{n}', newGame: 'New game', ideaPh: 'What game should we make?', micAria: 'Speak your idea', sendAria: 'Send',
@@ -112,6 +116,11 @@ export const T = {
     exT: 'How this game was made', exLoading: 'AI is reading the code and explaining it…', exFail: "Couldn't explain",
     remixA: 'Change by voice', remixT: 'Change it with one sentence', remixD: 'Tap the mic and talk, or type. It changes in seconds', remixPh: 'e.g. make it night and faster', remixGo: 'Change', remixing: 'AI is changing your game…', remixDone: 'Changed', remixFail: "Couldn't change it: ",
     remixChips: ['Make it night', 'Faster', 'Snowy place', 'Ride a horse', 'Sunset city', 'Blue car'],
+    guest: 'Guest', guestCardT: 'Browsing as a guest', guestCardD: 'Log in to save your games, records and friends', needLogin: 'Guests cannot invite friends. Please log in',
+    authT: 'Welcome to Nod', authD: 'Make it by voice. Play it with a nod.', google: 'Continue with Google', orWith: 'Continue with', kakao: 'Kakao', email: 'Email', terms: 'By continuing, you agree to the Terms of Service and Privacy Policy', help: 'Need help?',
+    nickT: 'Pick a nickname', nickPh: '2–12 characters', startBtn: 'Start', welcome: 'Welcome, {n}', logout: 'Log out', loggedOut: 'Logged out',
+    fitGuestT: 'Log in for picks', fitGuestD: 'We look at how you play and collect only the games that fit you', friendsNoneT: 'No friends yet', friendsNoneD: 'Invite a friend to play together here',
+    voiceA: 'Voice control', voiceOn: 'Voice control on · say "left", "right", "select"', voiceOff: 'Voice control off',
     langT: 'Choose language', player: 'Player',
     inviteTitle: 'Invite friends', inviteD: 'Pick how you want to send it', inviteShare: 'Send with an app', inviteSms: 'Send by text', inviteCopy: 'Copy link',
     inviteText: "Let's make games together on Nod! Say one sentence and it becomes a game, and you can even play with your head"
@@ -123,7 +132,7 @@ export const T = {
     emptyGenre: 'Todavía no hay juegos de este género. Crea el primero en Crear.',
     spEyebrow: 'Esta semana', spBig: 'Juegos para una sola mano', spSmall: 'En el metro o en la cama',
     fitSec: 'Juegos para ti', fitSub: 'Según tus controles', likeSec: 'Favoritos de gente como tú', more: 'Más',
-    chSec: 'Reto de hoy', chRank: 'Clasificación', chTitle: 'Carrera de cabeza · Pista 1', chSub: 'Aún no hay récords · el puesto 1 está libre', chGo: 'Jugar',
+    chSec: 'Reto de hoy', chRank: 'Clasificación', chTitle: 'Autopista al atardecer · Pista 1', chSub: 'Aún no hay récords · el puesto 1 está libre', chGo: 'Jugar',
     fitEmptyT: 'Todavía no te conocemos', fitEmptyD: 'Juega una partida y te traeremos juegos perfectos para tus manos y tu cara', fitEmptyB: 'Jugar una partida',
     likeEmptyT: 'Buscando gente con tus gustos…', likeEmptyD: 'Ahora eres el jugador n.º 1. Esto se llenará cuando llegue más gente',
     myGames: 'Mis juegos', count: '{n}', newGame: 'Nuevo juego', ideaPh: '¿Qué juego hacemos?', micAria: 'Dilo con tu voz', sendAria: 'Enviar',
@@ -155,6 +164,11 @@ export const T = {
     exT: 'Así se hizo este juego', exLoading: 'La IA está leyendo el código…', exFail: 'No se pudo explicar',
     remixA: 'Cambiar con la voz', remixT: 'Cámbialo con una frase', remixD: 'Toca el micrófono y habla, o escribe. Cambia en segundos', remixPh: 'p. ej. de noche y más rápido', remixGo: 'Cambiar', remixing: 'La IA está cambiando tu juego…', remixDone: 'Listo', remixFail: 'No se pudo cambiar: ',
     remixChips: ['De noche', 'Más rápido', 'Con nieve', 'Montar a caballo', 'Ciudad al atardecer', 'Coche azul'],
+    guest: 'Invitado', guestCardT: 'Estás como invitado', guestCardD: 'Inicia sesión para guardar tus juegos, récords y amigos', needLogin: 'Los invitados no pueden invitar amigos. Inicia sesión',
+    authT: 'Bienvenido a Nod', authD: 'Créalo con tu voz. Juégalo con la cabeza.', google: 'Continuar con Google', orWith: 'Continuar con', kakao: 'Kakao', email: 'Correo', terms: 'Al continuar, aceptas los Términos y la Política de privacidad', help: '¿Ayuda?',
+    nickT: 'Elige un apodo', nickPh: '2 a 12 caracteres', startBtn: 'Empezar', welcome: 'Bienvenido, {n}', logout: 'Cerrar sesión', loggedOut: 'Sesión cerrada',
+    fitGuestT: 'Inicia sesión para ver sugerencias', fitGuestD: 'Miramos cómo juegas y reunimos solo los juegos para ti', friendsNoneT: 'Aún no tienes amigos', friendsNoneD: 'Invita a alguien para jugar juntos aquí',
+    voiceA: 'Control por voz', voiceOn: 'Voz activada · di "izquierda", "derecha", "elegir"', voiceOff: 'Voz desactivada',
     langT: 'Elegir idioma', player: 'Jugador',
     inviteTitle: 'Invitar amigos', inviteD: 'Elige cómo enviarlo', inviteShare: 'Enviar con una app', inviteSms: 'Enviar por SMS', inviteCopy: 'Copiar enlace',
     inviteText: '¡Hagamos juegos juntos en Nod! Dices una frase y se vuelve un juego, y hasta puedes jugar con la cabeza'
@@ -166,7 +180,7 @@ export const T = {
     emptyGenre: 'このジャンルのゲームはまだありません。「つくる」で最初の1本を作ろう。',
     spEyebrow: '今週の特集', spBig: '片手で遊べるゲーム', spSmall: '電車でも、寝ころんでも',
     fitSec: 'あなたに合うゲーム', fitSub: '操作設定にもとづく', likeSec: '好みが近い人のお気に入り', more: 'もっと見る',
-    chSec: '今日のチャレンジ', chRank: 'ランキング', chTitle: 'うなずきレーサー・コース1', chSub: 'まだ記録なし・1位の席が空いています', chGo: '挑戦',
+    chSec: '今日のチャレンジ', chRank: 'ランキング', chTitle: '夕焼けハイウェイ・コース1', chSub: 'まだ記録なし・1位の席が空いています', chGo: '挑戦',
     fitEmptyT: 'まだあなたのことを知りません', fitEmptyD: '1回遊んでくれたら、あなたの手と顔にぴったりのゲームを選んできます', fitEmptyB: '1回遊ぶ',
     likeEmptyT: '好みの近い仲間をさがし中…', likeEmptyD: 'いまはあなたが1人目のプレイヤー。人が集まるとここが埋まります',
     myGames: 'マイゲーム', count: '{n}本', newGame: '新しいゲーム', ideaPh: 'どんなゲームを作る？', micAria: '声で話す', sendAria: '送信',
@@ -198,6 +212,11 @@ export const T = {
     exT: 'このゲームはこう作られました', exLoading: 'AIがコードを読んで説明しています…', exFail: '説明できませんでした',
     remixA: '声で変える', remixT: 'ひとことで変える', remixD: 'マイクを押して話すか、入力してね。数秒で変わります', remixPh: '例：夜にしてもっと速く', remixGo: '変える', remixing: 'AIがゲームを変えています…', remixDone: '変わりました', remixFail: '変えられませんでした: ',
     remixChips: ['夜にして', 'もっと速く', '雪の場所へ', '馬に乗って走る', '夕焼けの街', '車を青に'],
+    guest: 'ゲスト', guestCardT: 'ゲストとして見ています', guestCardD: 'ログインすると作ったゲーム、記録、友だちが保存されます', needLogin: 'ゲストは友だちを招待できません。ログインしてください',
+    authT: 'Nodへようこそ', authD: '声でつくって、うなずいて遊ぼう', google: 'Googleで続ける', orWith: 'ほかの方法で続ける', kakao: 'カカオ', email: 'メール', terms: '続けると利用規約とプライバシーポリシーに同意したことになります', help: 'ヘルプ',
+    nickT: 'ニックネームを決めてください', nickPh: '2〜12文字', startBtn: 'はじめる', welcome: '{n}さん、ようこそ', logout: 'ログアウト', loggedOut: 'ログアウトしました',
+    fitGuestT: 'ログインするとおすすめします', fitGuestD: '遊び方を見て、あなたにぴったりのゲームだけを集めます', friendsNoneT: 'まだ友だちがいません', friendsNoneD: '友だちを招待するとここで一緒に遊べます',
+    voiceA: '音声操作', voiceOn: '音声操作オン ·「左」「右」「決定」と言ってね', voiceOff: '音声操作オフ',
     langT: '言語を選ぶ', player: 'プレイヤー',
     inviteTitle: '友だちを招待', inviteD: '送り方を選んでください', inviteShare: 'アプリで送る', inviteSms: 'SMSで送る', inviteCopy: 'リンクをコピー',
     inviteText: 'Nodで一緒にゲームを作ろう！ひとこと話すとゲームになって、頭でも遊べるよ'
