@@ -30,6 +30,10 @@ export const SEED_TEXT = {
 
 export const T = {
   ko: {
+    trT: '게임을 한국어로 바꾸는 중', trD: '게임 안의 글을 전부 번역하고 있어요. 한 번만 하면 다음부터는 바로 열려요.',
+    coachHeadS: '손을 쓰기 어려운 분', coachVoiceS: '눈이 불편하거나, 말로 하는 게 편한 분', coachHandS: '화면을 누를 수 있는 분 · 카메라 꺼짐',
+    coachVNavT: '말로 앱을 움직여요', coachVNavD: '"홈", "발견", "만들기", "같이하기", "내 정보"라고 말하면 그 탭으로 가요. "다음", "이전"으로 버튼을 옮기고 "선택"이라고 말하면 눌러요. 고른 버튼은 소리로 읽어 줘요.',
+    coachHandT: '아래 탭을 눌러 이동해요', coachHandD: '홈, 발견, 만들기, 같이하기, 내 정보를 눌러서 다녀요. 나중에 손이 불편한 친구가 쓰면 내 정보에서 "손 없이 쓰기"를 켜 주세요.',
     heroEye: 'AI 게임 메이커', heroT: '말하면,\n게임이 돼요', heroD: '손, 고개, 목소리 중 편한 걸로. 누구나 만들고 누구나 플레이해요.', heroVoice: '말로 만들기', heroPick: '골라서 만들기', heroType: '글로 쓰기',
     homeEmptyT: '아직 게임이 하나도 없어요', homeEmptyD: '첫 번째 게임의 주인공이 되어 보세요. 1분이면 충분해요.', homeEmptyB: '첫 게임 만들기',
     coachHiT: 'Nod에 온 걸 환영해요', coachHiD: '손이 없어도, 말을 못 해도 전부 쓸 수 있어요. 어떻게 쓸지 고개를 위아래로 움직여 고르고, 입을 벌리거나 클릭해 주세요.', camWait: '카메라 켜는 중…', camOk: '얼굴을 찾았어요. 고개와 입으로 고를 수 있어요', camNo: '카메라를 허용하면 손 없이 쓸 수 있어요. 지금은 클릭으로 골라 주세요', coachHead: '고개와 입으로 쓰기', coachVoice: '목소리로 쓰기', coachHand: '손으로 쓰기',
@@ -98,6 +102,10 @@ export const T = {
     inviteText: 'Nod에서 같이 게임 만들자! 말 한마디로 게임이 만들어지고, 고개로도 할 수 있어'
   },
   en: {
+    trT: 'Translating this game to English', trD: 'Translating every text inside the game. Next time it opens right away.',
+    coachHeadS: 'If using your hands is hard', coachVoiceS: 'If seeing is hard, or talking is easier', coachHandS: 'If you can tap the screen · camera off',
+    coachVNavT: 'Move around by talking', coachVNavD: 'Say "home", "find", "make", "together" or "profile" to go there. Say "next" or "back" to move between buttons and "select" to press. The chosen button is read out loud.',
+    coachHandT: 'Tap the tabs below', coachHandD: 'Tap Home, Find, Make, Together and Me to move around. If a friend cannot use their hands, turn on Hands-free in Me.',
     heroEye: 'AI GAME MAKER', heroT: 'Say it.\nPlay it.', heroD: 'Use your hands, head or voice. Anyone can make it, anyone can play it.', heroVoice: 'Make by voice', heroPick: 'Pick and make', heroType: 'Type it',
     homeEmptyT: 'No games yet', homeEmptyD: 'Be the first to make one. It takes about a minute.', homeEmptyB: 'Make my first game',
     coachHiT: 'Welcome to Nod', coachHiD: 'You can use everything without hands or speech. Move your head up and down to choose, then open your mouth or click.', camWait: 'Turning on the camera…', camOk: 'Face found. You can choose with your head and mouth', camNo: 'Allow the camera to use Nod hands-free. For now, click to choose', coachHead: 'Head and mouth', coachVoice: 'Voice', coachHand: 'Hands',
@@ -166,6 +174,10 @@ export const T = {
     inviteText: "Let's make games together on Nod! Say one sentence and it becomes a game, and you can even play with your head"
   },
   es: {
+    trT: 'Traduciendo el juego al español', trD: 'Estamos traduciendo todo el texto del juego. La próxima vez se abre al instante.',
+    coachHeadS: 'Si te cuesta usar las manos', coachVoiceS: 'Si te cuesta ver o prefieres hablar', coachHandS: 'Si puedes tocar la pantalla · cámara apagada',
+    coachVNavT: 'Muévete hablando', coachVNavD: 'Di "inicio", "explorar", "crear", "juntos" o "perfil" para ir allí. Di "siguiente" o "anterior" para moverte y "elegir" para pulsar. El botón elegido se lee en voz alta.',
+    coachHandT: 'Toca las pestañas de abajo', coachHandD: 'Toca Inicio, Explorar, Crear, Juntos y Yo. Si un amigo no puede usar las manos, activa Sin manos en Yo.',
     heroEye: 'CREADOR DE JUEGOS CON IA', heroT: 'Dilo.\nJuégalo.', heroD: 'Con las manos, la cabeza o la voz. Todos pueden crear y jugar.', heroVoice: 'Crear con la voz', heroPick: 'Elegir y crear', heroType: 'Escribir',
     homeEmptyT: 'Todavía no hay juegos', homeEmptyD: 'Crea el primero. Solo toma un minuto.', homeEmptyB: 'Crear mi primer juego',
     coachHiT: 'Bienvenido a Nod', coachHiD: 'Puedes usar todo sin manos y sin hablar. Mueve la cabeza arriba y abajo para elegir y abre la boca o haz clic.', camWait: 'Encendiendo la cámara…', camOk: 'Cara encontrada. Puedes elegir con la cabeza y la boca', camNo: 'Permite la cámara para usar Nod sin manos. Por ahora, haz clic', coachHead: 'Cabeza y boca', coachVoice: 'Voz', coachHand: 'Manos',
@@ -234,6 +246,10 @@ export const T = {
     inviteText: '¡Hagamos juegos juntos en Nod! Dices una frase y se vuelve un juego, y hasta puedes jugar con la cabeza'
   },
   ja: {
+    trT: 'ゲームを日本語に翻訳中', trD: 'ゲーム内の文字をすべて翻訳しています。次からはすぐに開きます。',
+    coachHeadS: '手を使うのが難しい方', coachVoiceS: '目が不自由な方・話す方が楽な方', coachHandS: '画面をタップできる方・カメラはオフ',
+    coachVNavT: '声でアプリを動かす', coachVNavD: '「ホーム」「見つける」「作る」「一緒に」「マイページ」と言うとそのタブへ。「次」「前」でボタンを移動し、「決定」で押します。選んだボタンは読み上げます。',
+    coachHandT: '下のタブをタップ', coachHandD: 'ホーム、見つける、作る、一緒に、マイページをタップして移動します。手が使えない友だちにはマイページで「手を使わない操作」をオンに。',
     heroEye: 'AIゲームメーカー', heroT: '話せば、\nゲームになる', heroD: '手でも、頭でも、声でも。だれでも作れて、だれでも遊べる。', heroVoice: '声で作る', heroPick: '選んで作る', heroType: '文字で書く',
     homeEmptyT: 'まだゲームがありません', homeEmptyD: '最初のゲームを作ってみよう。1分で作れます。', homeEmptyB: '最初のゲームを作る',
     coachHiT: 'Nodへようこそ', coachHiD: '手がなくても、話せなくても全部使えます。頭を上下に動かして選び、口を開けるかクリックしてください。', camWait: 'カメラを起動中…', camOk: '顔を見つけました。頭と口で選べます', camNo: 'カメラを許可すると手を使わずに使えます。今はクリックで選んでください', coachHead: '頭と口で使う', coachVoice: '声で使う', coachHand: '手で使う',

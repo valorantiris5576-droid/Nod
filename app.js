@@ -57,7 +57,7 @@ function allGames() {
   const mine = games.filter(g => !g.id.startsWith('seed-'));
   const seeds = SEEDS.map(s => ({ ...s, ...(games.find(g => g.id === s.id) || {}), seed: true }));
   return [...mine.map(g => ({ ...g, mine: true })), ...seeds].map(g => {
-    const tx = SEED_TEXT[g.id]?.[lang];
+    const tx = SEED_TEXT[g.id]?.[lang] || ((g.lang || 'ko') !== lang && g.tr?.[lang] ? [g.tr[lang].title, g.tr[lang].oneLine] : null);
     return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: plays[g.id] || 0, fallback: coverSVG({ ...g, genre: gkey(g.genre) }), cover: g.seed ? 'games/covers/' + g.id + '.jpg' : (arts[g.id] && covers[g.id] ? covers[g.id] : coverSVG({ ...g, genre: gkey(g.genre) })) };
   });
 }
@@ -393,7 +393,7 @@ function finishGame(plan, idea, id, code, score, template, cfg) {
       id: id || 'g-' + Date.now().toString(36),
       title: plan.title, oneLine: plan.oneLine, genre: gkey(plan.genre),
       icon: GENRE_ICON[gkey(plan.genre)], pal: id ? (SEEDS.find(s => s.id === id)?.pal ?? 0) : Math.floor(Math.random() * PALETTE.length),
-      tags: ['head', 'touch'], plays: 0, plan, idea, code, score, template: template || null, cfg: cfg || null, createdAt: Date.now()
+      tags: ['head', 'touch'], plays: 0, plan, idea, code, score, template: template || null, cfg: cfg || null, lang, createdAt: Date.now()
     };
     if (id) Object.assign(g, SEEDS.find(s => s.id === id) || {}, { title: plan.title, oneLine: plan.oneLine, plan, code, score, template: template || null, cfg: cfg || null });
     if (covers._new) { covers[g.id] = covers._new; delete covers._new; }
@@ -593,7 +593,6 @@ function nav(type, key) {
   }
   if (!/^Arrow/.test(key)) return;
   navStep(key);
-  if (type === 'down') { if (navRep) clearInterval(navRep.id); navRep = { key, id: setInterval(() => navStep(key), 750) }; }
 }
 let hb = [];
 function openIdeas(step) {
@@ -614,23 +613,29 @@ function openPresets() {
   openSheet(`<h3>${t('hfIdeasT')}</h3><p class="d">${t('hfIdeasD')}</p><div class="hf-ideas">${t('hfIdeas').map(x => `<button class="b bg full" data-hfidea="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
   setTimeout(() => navSet(navItems()[0]), 50);
 }
-const COACH = [
-  { k: 'Hi', choose: true },
-  { k: 'Tabs', target: '.nav', wait: 'tab', need: 2 },
-  { k: 'Move', target: () => $('.sc.on .hero') || $('.sc.on'), wait: 'move', need: 2 },
-  { k: 'Press' },
-  { k: 'Voice', target: '#heroVoice' },
-  { k: 'Go', target: '[data-t=make]', last: true }
-];
+const CSTEP = {
+  Hi: { k: 'Hi', choose: true },
+  Tabs: { k: 'Tabs', target: '.nav', wait: 'tab', need: 2 },
+  Move: { k: 'Move', target: () => $('.sc.on .hero') || $('.sc.on'), wait: 'move', need: 2 },
+  Press: { k: 'Press' },
+  VNav: { k: 'VNav', target: '.nav' },
+  Hand: { k: 'Hand', target: '.nav' },
+  Voice: { k: 'Voice', target: '#heroVoice' },
+  Go: { k: 'Go', target: '[data-t=make]', last: true }
+};
+const FLOWS = { head: ['Hi', 'Tabs', 'Move', 'Press', 'Voice', 'Go'], voice: ['Hi', 'VNav', 'Voice', 'Go'], hand: ['Hi', 'Hand', 'Go'] };
+let COACH = FLOWS.head.map(k => CSTEP[k]);
+function setFlow(f) { COACH = FLOWS[f].map(k => CSTEP[k]); }
 let ci = 0, cCount = 0;
 function coachShow(i) {
   ci = i; cCount = 0;
   const st = COACH[i];
   $('#coach').classList.remove('hidden');
   if (st.k === 'Go' || st.k === 'Voice' || st.k === 'Move') go('home');
+  if (st.k === 'Hi') setFlow('head');
   const dots = COACH.map((_, x) => `<i class="${x === i ? 'on' : x < i ? 'done' : ''}"></i>`).join('');
   const btns = st.choose
-    ? `<button class="co-b main" data-coach="head"><svg class="i"><use href="#i-face"/></svg>${t('coachHead')}</button><button class="co-b" data-coach="voice"><svg class="i"><use href="#i-mic"/></svg>${t('coachVoice')}</button><button class="co-b" data-coach="hand"><svg class="i"><use href="#i-hand"/></svg>${t('coachHand')}</button>`
+    ? ['head', 'voice', 'hand'].map((c, x) => `<button class="co-b co-ch ${x ? '' : 'main'}" data-coach="${c}"><svg class="i"><use href="#i-${['face', 'mic', 'hand'][x]}"/></svg><span><b>${t('coach' + c[0].toUpperCase() + c.slice(1))}</b></span></button>`).join('')
     : `<button class="co-b main" data-coach="next">${st.last ? t('coachDone') : t('coachNext')}</button>${st.last ? '' : `<button class="co-skip" data-coach="skip">${t('coachSkip')}</button>`}`;
   const cam = st.choose ? `<p class="co-cam ${face?.on ? 'ok' : ''}" id="coCam">${face?.on ? t('camOk') : camFailed ? t('camNo') : t('camWait')}</p>` : '';
   $('#coCard').innerHTML = `<div class="co-dots">${dots}</div><p class="co-t">${t('coach' + st.k + 'T')}</p><p class="co-d">${t('coach' + st.k + 'D')}</p>${cam}<div class="co-btns">${btns}</div>`;
@@ -669,7 +674,14 @@ $('#listen').addEventListener('click', () => endDict(true));
 window.addEventListener('resize', coachPlace);
 window.addEventListener('scroll', coachPlace, { passive: true });
 
-async function setHandsFree(on) {
+function handsOff() {
+  profile.handsFree = false;
+  save('ap-profile', profile);
+  toggleFace(false);
+  navClear();
+  renderMe();
+}
+async function setHandsFree(on, quiet) {
   profile.handsFree = on;
   if (on && !profile.head) profile.head = true;
   if (on && !profile.mouth && !profile.blink) profile.mouth = true;
@@ -677,7 +689,7 @@ async function setHandsFree(on) {
   renderMe();
   if (on) {
     await toggleFace(true);
-    if (face?.on) { toast(t('hfOn')); navSet(navItems()[0]); }
+    if (face?.on) { if (!quiet) toast(t('hfOn')); if (!coachOn()) navSet(navItems()[0]); }
   } else {
     if (!current) toggleFace(false);
     navClear();
@@ -699,10 +711,12 @@ async function toggleFace(force) {
   $('#pFace').classList.add('active');
   face = face || new FaceControl(sendKey, s => {
     $('#camText').textContent = s.hold > 0.05 ? t('hfHold') : s.text;
+    const dot = $('#camDot'); if (dot && s.px !== undefined) { dot.style.left = (50 + Math.max(-1.4, Math.min(1.4, s.px)) * 30) + '%'; dot.style.top = (50 + Math.max(-1.4, Math.min(1.4, s.py)) * 30) + '%'; dot.classList.toggle('go', Math.abs(s.px) >= 1 || Math.abs(s.py) >= 1); }
     const cc = $('#coCam'); if (cc && /준비|←|→|↑|↓|입|·/.test(s.text)) { cc.textContent = t('camOk'); cc.className = 'co-cam ok'; }
     $('#cam').style.setProperty('--hold', s.hold || 0);
     $('#cam').classList.toggle('holding', s.hold > 0.05);
   });
+  face.adaptFn = () => !current || appNav;
   try { await face.start($('#camVideo'), profile); }
   catch (e) {
     camFailed = true;
@@ -712,8 +726,33 @@ async function toggleFace(force) {
   }
 }
 
-function openGame(g) {
+let syncing = false;
+async function syncTitles() {
+  if (syncing) return;
+  const need = games.filter(g => (g.lang || 'ko') !== lang && !g.tr?.[lang]);
+  if (!need.length) return;
+  syncing = true;
+  try {
+    const want = lang;
+    const { items } = await api('titles', { items: need.map(g => ({ id: g.id, title: g.title, oneLine: g.oneLine })) });
+    (items || []).forEach(it => { const g = games.find(x => x.id === it.id); if (g && it.title) g.tr = { ...(g.tr || {}), [want]: { title: it.title, oneLine: it.oneLine || '' } }; });
+    save('ap-games', games);
+    renderAll();
+  } catch {} finally { syncing = false; }
+}
+async function openGame(g) {
   if (!g?.code) return;
+  const base = games.find(x => x.id === g.id) || g;
+  if ((base.lang || 'ko') !== lang && !base.codes?.[lang]) {
+    openSheet(`<h3>${t('trT')}</h3><p class="d">${t('trD')}</p><div class="tr-bar"><i></i></div>`);
+    try {
+      const { code } = await api('translate', { code: base.code });
+      if (code && /<\/html>|<\/script>/i.test(code)) { base.codes = { ...(base.codes || {}), [lang]: code }; save('ap-games', games); }
+    } catch {}
+    closeSheet();
+  }
+  const code = (base.lang || 'ko') !== lang && base.codes?.[lang] ? base.codes[lang] : base.code;
+  g = { ...base, code, title: base.tr?.[lang]?.title || base.title };
   current = g;
   plays[g.id] = (plays[g.id] || 0) + 1;
   save('ap-plays', plays);
@@ -721,7 +760,7 @@ function openGame(g) {
   $('#player').classList.remove('hidden');
   $('#frame').srcdoc = inject(g.code, { speed: profile.speed, reduceMotion: profile.reduceMotion, best: bests[g.id] || {}, art: arts[g.id] || '' });
   if (!arts[g.id]) requestArt(g);
-  if (profile.head || profile.mouth || profile.blink) toggleFace(true);
+  if (profile.mode !== 'hand' && profile.mode !== 'voice' && (profile.head || profile.mouth || profile.blink)) toggleFace(true);
   setTimeout(() => $('#frame').focus(), 300);
 }
 
@@ -912,19 +951,19 @@ document.addEventListener('click', async e => {
   if (b.id === 'sendBtn') return startCreate($('#idea').value);
   if (b.id === 'micBtn') return toggleMic();
   if (b.id === 'openSettings') return openSettings();
-  if (b.id === 'hfBtn') return setHandsFree(!profile.handsFree);
+  if (b.id === 'hfBtn') { profile.mode = profile.handsFree ? 'hand' : 'head'; return setHandsFree(!profile.handsFree); }
   if (b.id === 'voBtn') return setVoice(!profile.voice);
   if (b.id === 'coachBtn') return coachShow(0);
-  if (b.dataset.langpick) { lang = b.dataset.langpick; save('ap-lang', lang); renderAll(); if (vOn) { try { vrec?.stop(); } catch {} } if (coachOn()) coachShow(ci); return; }
+  if (b.dataset.langpick) { lang = b.dataset.langpick; save('ap-lang', lang); renderAll(); syncTitles(); if (vOn) { try { vrec?.stop(); } catch {} } if (coachOn()) coachShow(ci); return; }
   if (b.id === 'heroVoice') { if (!vOn) await setVoice(true, true); if (vOn) startDict(''); return; }
   if (b.id === 'heroPick' || b.id === 'heroPick2') { go('make'); return openIdeas(); }
   if (b.id === 'heroType') { go('make'); return setTimeout(() => $('#idea').focus(), 80); }
   if (b.dataset.coach) {
     const c = b.dataset.coach;
     if (c === 'skip') return coachEnd(false);
-    if (c === 'head') { await setHandsFree(true); return coachNext(); }
-    if (c === 'voice') { if (!profile.handsFree) toggleFace(false); await setVoice(true, true); return coachShow(4); }
-    if (c === 'hand' && ci === 0 && !profile.handsFree) toggleFace(false);
+    if (c === 'head') { setFlow('head'); profile.mode = 'head'; await setHandsFree(true, true); return coachShow(1); }
+    if (c === 'voice') { setFlow('voice'); profile.mode = 'voice'; handsOff(); profile.speak = true; save('ap-profile', profile); await setVoice(true, true); return coachShow(1); }
+    if (c === 'hand') { setFlow('hand'); profile.mode = 'hand'; handsOff(); return coachShow(1); }
     return coachNext();
   }
   if (b.dataset.hbpick) { hb.push(b.dataset.hbpick); return openIdeas(true); }
@@ -984,11 +1023,12 @@ if (FIREBASE) fbInit();
 if (profile.user && !profile.user.uid) { profile.user = null; save('ap-profile', profile); }
 renderAll();
 go('home');
-if (profile.handsFree || /[?&]hf=1\b/.test(location.search)) setHandsFree(true);
-if (profile.voice) setVoice(true, true);
-if (!load('ap-coach', false)) {
+if (profile.mode !== 'hand' && profile.mode !== 'voice') {
   if (!profile.head) profile.head = true;
   if (!profile.mouth && !profile.blink) profile.mouth = true;
-  setTimeout(() => { coachShow(0); toggleFace(true); }, 400);
+  setHandsFree(true, true);
 }
+if (profile.voice) setVoice(true, true);
+if (!load('ap-coach', false)) setTimeout(() => coachShow(0), 300);
+syncTitles();
 (async () => { for (const g of games.filter(x => !x.id.startsWith('seed-') && !arts[x.id]).slice(0, 4)) await requestArt(g); })();

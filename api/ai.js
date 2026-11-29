@@ -243,6 +243,15 @@ const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서�
 
 const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.`;
 
+const TRANSLATE_SYS = `너는 게임 현지화 전문가야. 받은 HTML 게임 코드에서 플레이어 눈에 보이는 글(제목, 버튼 이름, 안내, 대사, 자막, 결과 화면, 뉴스, 아이템 이름, 숫자 단위 글자)만 '출력 언어'로 자연스럽게 번역한 완전한 HTML 파일 하나만 출력한다.
+- 코드 로직, 변수 이름, 함수 이름, 키 이름(ArrowLeft, Space 등), CSS, 숫자 값, 구조는 절대 바꾸지 않는다.
+- window.GAME_CONFIG가 있으면 그 안의 title, sub 같은 글도 번역한다.
+- 화폐 단위는 숫자를 바꾸지 말고 그 언어에서 자연스러운 표기로만 바꾼다(예: 만원 → 10k KRW 대신 원래 숫자 유지하고 KRW 표기).
+- 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.`;
+
+const TITLES_SYS = `받은 게임 목록의 title과 oneLine을 '출력 언어'로 자연스럽고 짧게 번역한다. 게임 제목은 그 나라 앱스토어에 나올 법한 멋진 이름으로. 반드시 아래 JSON만 출력한다:
+{"items":[{"id":"","title":"","oneLine":""}]}`;
+
 const EXPLAIN_SYS = `너는 코딩을 처음 배우는 중학생에게 설명하는 친절한 선생님이야. HTML 게임 코드를 '출력 언어'로 쉽게 설명한다.
 아래 다섯 부분으로, 전체 300단어 이하, 짧은 문장으로 쓴다. 마크다운 기호는 쓰지 않고 각 부분 제목 앞에 번호만 붙인다.
 1. 이 게임은 어떻게 생겼나
@@ -364,6 +373,25 @@ async function art(plan) {
     'Avoid: cartoon mascot, chibi, sticker style, clip art, flat icons, floating coins or badges, plus signs, UI screenshots, borders, watermarks, deformed hands or faces.'
   ].join(' ');
   let last = 'no image model';
+  const PK = process.env.POLLINATIONS_KEY;
+  if (PK) {
+    const tries = (process.env.POLLINATIONS_MODELS || 'gptimage,imagen-4,zimage').split(',').map(s => s.trim()).filter(Boolean);
+    for (const m of tries) {
+      const q = new URLSearchParams({ model: m, width: m === 'gptimage' ? '1024' : '768', height: m === 'gptimage' ? '1536' : '1024', nologo: 'true', seed: String(Math.floor(Math.random() * 1e6)) });
+      if (m.startsWith('gptimage')) q.set('quality', process.env.POLLINATIONS_QUALITY || 'medium');
+      if (m === 'zimage' || m === 'flux') q.set('negative_prompt', 'text, letters, words, watermark, logo, cartoon mascot, sticker, clip art, deformed');
+      const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 120000);
+      try {
+        const r = await fetch('https://gen.pollinations.ai/image/' + encodeURIComponent(prompt.slice(0, 1800)) + '?' + q, { signal: ctrl.signal, headers: { Authorization: 'Bearer ' + PK } });
+        const type = r.headers.get('content-type') || '';
+        if (r.ok && type.startsWith('image/')) {
+          const buf = Buffer.from(await r.arrayBuffer());
+          if (buf.length > 5000) { artBy = 'pollinations-' + m; return `data:${type.split(';')[0]};base64,${buf.toString('base64')}`; }
+        }
+        last = `pollinations ${m} ${r.status} ${(await r.text().catch(() => '')).slice(0, 120)}`;
+      } catch (e) { last = `pollinations ${m} ${e.name}`; } finally { clearTimeout(tm); }
+    }
+  }
   if (process.env.OPENAI_API_KEY) {
     const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 150000);
     try {
@@ -432,7 +460,7 @@ export default async function handler(req, res) {
       const r = await call(m, 'Reply with OK', 'ping', false, false, 20000);
       out.push({ model: m, status: r.status || 200, ms: Date.now() - t0, note: r.ok ? 'OK' : (await r.text()).slice(0, 120) });
     }
-    return res.json({ key: !!process.env.GEMINI_API_KEY, openai: !!process.env.OPENAI_API_KEY, found: (found || []).slice(0, 12), image: imageModels, test: out });
+    return res.json({ key: !!process.env.GEMINI_API_KEY, openai: !!process.env.OPENAI_API_KEY, pollinations: !!process.env.POLLINATIONS_KEY, found: (found || []).slice(0, 12), image: imageModels, test: out });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 돼요' });
   try {
@@ -460,6 +488,14 @@ export default async function handler(req, res) {
       const m = t.match(/<svg[\s\S]*<\/svg>/i);
       const svg = m && !/<script|on\w+\s*=|href\s*=\s*["']?(?!#)/i.test(m[0]) ? m[0] : '';
       return res.json({ svg });
+    }
+    if (task === 'translate') {
+      const t = await gemini(TRANSLATE_SYS, code, false, lang, isHtml);
+      return res.json({ code: clean(t) });
+    }
+    if (task === 'titles') {
+      const t = await gemini(TITLES_SYS, JSON.stringify(req.body.items || []), true, lang, isJson);
+      return res.json(parseJson(t));
     }
     if (task === 'remix') {
       const t = await gemini(REMIX_SYS, `게임 종류: ${req.body.template}\n지금 설정:\n${JSON.stringify(req.body.cfg || {})}\n\n요청: ${idea}`, true, lang, isJson);
