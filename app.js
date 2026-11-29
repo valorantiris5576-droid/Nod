@@ -142,6 +142,8 @@ async function race3d(cfg) {
 }
 
 function inject(code, opts) {
+  code = String(code || '').replace(/<script[^>]*\ssrc=["']https?:\/\/[^"']*["'][^>]*>\s*<\/script>/gi, '');
+  if (!KIT) toast('kit.js missing');
   let b = '<script>' + BRIDGE.replace('__S__', JSON.stringify({ lang, ...opts })) + '<\/script><script>' + KIT + '<\/script>';
   if (/\bK3\./.test(code) && !/importmap/.test(code)) b += '<script>window.K3={ready:new Promise(function(r){window.__k3ready=r})}<\/script>' + MAP3D + '<script type="module">' + KIT3D + '<\/script>';
   if (/<head[^>]*>/i.test(code)) return code.replace(/<head[^>]*>/i, m => m + b);
