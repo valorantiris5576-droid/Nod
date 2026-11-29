@@ -230,8 +230,14 @@ const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서�
 - PRESS [버튼] 다음 줄의 변화와 자막이 버튼 이름, 기획서 actions와 맞는지 하나씩 확인한다.
 - 버튼 이름과 다른 메시지, 바뀌어야 할 값이 안 바뀜, 이상한 숫자(음수, NaN, undefined), 아무 반응 없는 버튼, 시작 화면에서 넘어가지 않음은 모두 로직 버그다.
 - 로직 버그가 하나라도 있으면 logic을 true로 하고, problems에 '어떤 버튼을 눌렀을 때 무엇이 잘못됐고 어떻게 바뀌어야 하는지'를 구체적으로 쓴다.
+재미 심사 (가장 중요): 이 게임을 처음 본 고등학생이 3분 뒤에 '한 판 더'를 누르겠는가?
+- 사용자의 원래 아이디어가 오면 그 핵심이 게임에 진짜로 들어 있는지 본다. 예: '요리 배달 레이싱'인데 요리나 배달이 없고 달리기만 있으면 fun을 true로 하고 크게 감점한다.
+- 기획서의 hook, loop, progress, climax가 코드에 실제로 구현됐는지 본다. 시간이 지나도 똑같으면 실패다.
+- 선택에 의미가 있는가, 점수와 보상이 눈에 보이는가, 실패해도 다시 하고 싶은가, 끝에 기억에 남는 순간이 있는가.
+- 숫자만 올라가는 게임, 버튼 하나만 계속 누르는 게임, 목표가 없는 게임은 5점 이하.
+- 재미가 부족하면 fun을 true로 하고, problems에 '무엇을 추가하거나 바꾸면 더 재밌어지는지'를 구체적인 규칙과 숫자로 쓴다.
 반드시 아래 JSON만 출력한다:
-{"score":0,"logic":false,"visual":false,"problems":["고칠 점을 구체적으로"]}
+{"score":0,"logic":false,"visual":false,"fun":false,"problems":["고칠 점을 구체적으로"]}
 화면 캡처가 오면 진짜 눈으로 보듯 판단한다: 검거나 빈 화면, 화면 밖으로 나간 물건, 너무 작거나 안 보이는 주인공, 글자 겹침, 허전한 배경, 낮은 대비, 촌스러운 색 조합, 맨 도형으로 대충 그린 물건. 하나라도 있으면 visual을 true로 하고 problems에 '화면 어디가 어떻게 이상하고 어떻게 고칠지' 구체적으로 쓴다.`;
 
 const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.`;
@@ -434,7 +440,7 @@ export default async function handler(req, res) {
     }
     if (task === 'judge') {
       const shots = Array.isArray(req.body.shots) ? req.body.shots : [];
-      const t = await gemini(JUDGE_SYS, `기획서:\n${JSON.stringify(plan)}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 캡처: ${shots.length}장 첨부 (AI 테스터가 플레이 중에 찍은 실제 화면, 위쪽 점수판과 아래 버튼은 캡처에 안 보일 수 있음)\n\n코드:\n${code}`, true, lang, isJson, shots);
+      const t = await gemini(JUDGE_SYS, `사용자의 원래 아이디어: ${req.body.idea || '(없음)'}\n\n기획서:\n${JSON.stringify(plan)}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 캡처: ${shots.length}장 첨부 (AI 테스터가 플레이 중에 찍은 실제 화면, 위쪽 점수판과 아래 버튼은 캡처에 안 보일 수 있음)\n\n코드:\n${code}`, true, lang, isJson, shots);
       return res.json(parseJson(t));
     }
     if (task === 'fix') {

@@ -115,7 +115,7 @@ p { margin: 0; }
 .ptitle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ib.active { background: #D85A30; color: #fff; }
 #frame { flex: 1; width: 100%; border: 0; background: #000; }
-.cam { position: fixed; z-index: 90; left: 12px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 110px; background: #141414; border-radius: 12px; overflow: hidden; border: 2px solid #D85A30; }
+.cam { position: fixed; z-index: 90; right: 12px; top: calc(10px + env(safe-area-inset-top)); width: 78px; background: #141414; border-radius: 12px; overflow: hidden; border: 2px solid #D85A30; }
 .cam video { width: 100%; display: block; transform: scaleX(-1); }
 .cam p { font-size: 18px; font-weight: 700; text-align: center; padding: 4px; color: #F0997B; min-height: 32px; }
 .cam-re { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
@@ -225,3 +225,15 @@ p { margin: 0; }
 .hf-state.on { background: #FFD25A; color: #111; }
 .hf-ideas { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; max-height: 52vh; overflow: auto; }
 .hf-ideas .b { justify-content: flex-start; text-align: left; min-height: 54px; font-size: 16px; }
+
+.hf-dwell::after { content: ''; position: absolute; left: 8%; right: 8%; bottom: 4px; height: 4px; border-radius: 4px; background: #FFD25A; transform-origin: left; animation: hfDwell 2.2s linear forwards; pointer-events: none; }
+@keyframes hfDwell { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.hb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.hb-grid .b { min-height: 64px; font-size: 17px; font-weight: 700; justify-content: center; }
+.hb-step { font-size: 13px; color: #FFD25A; font-weight: 700; letter-spacing: .08em; }
+.hb-sent { font-size: 20px; font-weight: 800; line-height: 1.45; margin: 14px 0; color: #fff; }
+
+#player:not(.hidden) ~ #cam { top: auto; right: auto; left: 12px; bottom: 16px; width: 104px; }
+.cam p { font-size: 14px; min-height: 24px; }
+.cam video { aspect-ratio: 4 / 3; object-fit: cover; }

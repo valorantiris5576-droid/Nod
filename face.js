@@ -107,17 +107,25 @@ export class FaceControl {
     if (this.p.mouth) {
       if (!this.mouthOpen && jaw > 0.45 && now - this.lastAct > 350) {
         this.mouthOpen = true;
+        this.mouthAt = now;
+        this.held = false;
         this.lastAct = now;
         this.send('tap', ' ');
         act = '입';
       } else if (this.mouthOpen && jaw < 0.25) {
         this.mouthOpen = false;
+      } else if (this.mouthOpen && !this.held && now - this.mouthAt > 1300) {
+        this.held = true;
+        this.send('menu');
+        act = '메뉴';
       }
     }
     const blink = Math.min(bs.eyeBlinkLeft || 0, bs.eyeBlinkRight || 0);
     if (this.p.blink) {
       if (!this.eyesClosed && blink > 0.6) {
         this.eyesClosed = true;
+        this.eyesAt = now;
+        this.eyeHeld = false;
         this.blinks = this.blinks.filter(t => now - t < 700);
         this.blinks.push(now);
         if (this.blinks.length >= 2 && now - this.lastAct > 350) {
@@ -128,6 +136,10 @@ export class FaceControl {
         }
       } else if (this.eyesClosed && blink < 0.3) {
         this.eyesClosed = false;
+      } else if (this.eyesClosed && !this.eyeHeld && now - this.eyesAt > 1500) {
+        this.eyeHeld = true;
+        this.send('menu');
+        act = '메뉴';
       }
     }
     this.status({ text: [h && ARROW[h], vv && ARROW[vv], act].filter(Boolean).join(' ') || '·' });
