@@ -325,14 +325,20 @@ async function gemini(system, user, json, lang, check, images) {
 }
 
 const ART_STYLE = {
-  ui: 'a soft painterly mobile game key art, warm cinematic lighting, rich detail, cozy and premium, like a top app store game banner',
-  '3d': 'a vibrant stylized 3D mobile game key art, cinematic depth of field, glossy materials, dramatic sky',
-  '2d': 'a charming hand-painted watercolor mobile game background, gentle textures, layered depth'
+  ui: 'refined editorial illustration with soft 3D depth, matte materials, gentle gradients and film grain',
+  '3d': 'stylized cinematic 3D render, soft global illumination, atmospheric haze, shallow depth of field',
+  '2d': 'elegant painterly illustration with layered depth and soft light, like a premium indie game'
 };
 async function art(plan) {
   if (!imageModels.length) await discover();
   const style = ART_STYLE[plan?.engine] || ART_STYLE.ui;
-  const prompt = `Vertical 9:16 illustration for a mobile game titled "${plan?.title || ''}". Theme: ${plan?.oneLine || ''}. Setting and mood: ${plan?.goal || ''}. Style: ${style}, award-winning professional concept art, highly detailed, soft volumetric light, harmonious limited color palette, strong focal point in the upper half, calm empty space in the lower half for game buttons. Show the place and key objects of the game as an empty scene. Absolutely no text, no letters, no logos, no UI, no watermark, no people, no faces.`;
+  const prompt = [
+    `Premium cover art for a mobile game called "${plan?.title || ''}" about: ${plan?.oneLine || ''}. ${plan?.goal ? 'Goal: ' + plan.goal + '.' : ''}`,
+    `Art direction: ${style}. Quality bar of Apple Arcade key art, Monument Valley, Alto's Odyssey, Sky. Sophisticated, calm and expensive looking.`,
+    'Composition: vertical 9:16. One clear hero object or place as the focal point in the upper half, with a strong silhouette. Rich atmosphere and depth. The lower third is quieter and darker so game buttons can sit on top.',
+    'Color: a tasteful limited palette of 2 or 3 harmonious main colors with one warm accent. Soft rim light, no harsh saturation.',
+    'Strictly avoid: people, faces, characters with eyes, mascots, cartoon expressions, emoji style, sticker or clip-art style, thick black outlines, arrows, floating coins or icons, UI, buttons, charts drawn as UI, text, letters, numbers, logos, watermarks, borders, collage.'
+  ].join(' ');
   let last = 'no image model';
   if (process.env.OPENAI_API_KEY) {
     const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 150000);

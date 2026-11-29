@@ -29,7 +29,7 @@ let games = load('ap-games', []);
 let plays = load('ap-plays', {});
 let covers = load('ap-covers', {});
 let bests = load('ap-best', {});
-let arts = load('ap-art', {});
+let arts = load('ap-art2', {});
 let genre = 'all';
 let lang = load('ap-lang', null) || (LANGS.find(([k]) => (navigator.language || 'ko').startsWith(k)) || ['ko'])[0];
 const t = (k, n) => { const v = (T[lang] || T.ko)[k] ?? T.ko[k] ?? k; return typeof v === 'string' && n !== undefined ? v.replace('{n}', n) : v; };
@@ -116,7 +116,7 @@ function renderMe() {
 
 function applyLang() {
   document.documentElement.lang = lang;
-  $$('[data-i]').forEach(el => { el.textContent = t(el.dataset.i); });
+  $$('[data-i]').forEach(el => { const v = t(el.dataset.i); if (String(v).includes('\n')) el.innerHTML = esc(v).replace(/\n/g, '<br>'); else el.textContent = v; });
   $$('[data-ph]').forEach(el => { el.placeholder = t(el.dataset.ph); });
   $$('[data-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.aria)); });
   $$('[data-title]').forEach(el => { el.title = t(el.dataset.title); });
@@ -354,7 +354,7 @@ async function requestArt(g) {
     if (!img) return;
     arts[g.id] = await shrink(img, 540, 960, .8);
     covers[g.id] = await shrink(img, 360, 360, .8);
-    try { save('ap-art', arts); } catch {}
+    try { save('ap-art2', arts); } catch {}
     save('ap-covers', covers); renderAll();
   } catch {} finally { artBusy[g.id] = false; }
 }
@@ -562,7 +562,7 @@ async function doRemix(text) {
   } finally { remixing = false; }
 }
 
-function openAuth() { $('#auth').classList.remove('hidden'); }
+function openAuth() { go('me'); $('#auth').classList.remove('hidden'); }
 function closeAuth() { $('#auth').classList.add('hidden'); }
 function askNick(prov) {
   closeAuth();
@@ -670,3 +670,4 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#auth'
 
 renderAll();
 go('home');
+(async () => { for (const g of games.filter(x => !x.id.startsWith('seed-') && !arts[x.id]).slice(0, 4)) await requestArt(g); })();
