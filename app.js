@@ -568,7 +568,7 @@ function navItems() {
   const sc = navScope();
   if (!sc) return [];
   const pool = sc === 'main' ? [...$('.sc.on').querySelectorAll(NAV_SEL), ...$('#langbar').querySelectorAll('button')] : [...sc.querySelectorAll(NAV_SEL)];
-  const all = pool.filter(vis);
+  const all = pool.filter(vis).filter(el => !el.matches('.pill') || el.classList.contains('on'));
   return all.filter(el => !all.some(o => o !== el && o.matches('[data-play]') && o.contains(el)));
 }
 let dwellT = null;
@@ -631,6 +631,13 @@ function navSelect() {
   if (!navEl || !items.includes(navEl)) return navSet(items[0]);
   const el = navEl;
   if (el.id === 'idea') return openIdeas();
+  if (el.dataset.g) {
+    genre = GENRES[(GENRES.indexOf(genre) + 1) % GENRES.length];
+    renderHome();
+    navEl = null;
+    navSet($('.pill.on'));
+    return;
+  }
   if (el.matches('input[type=checkbox]')) { el.checked = !el.checked; el.dispatchEvent(new Event('change', { bubbles: true })); return; }
   if (el.matches('input[type=range]')) { if (Number(el.value) >= Number(el.max)) el.value = el.min; else el.stepUp(); el.dispatchEvent(new Event('input', { bubbles: true })); return; }
   if (el.matches('textarea, input')) { el.focus(); return toast(t('hfType')); }
