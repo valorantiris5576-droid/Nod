@@ -30,9 +30,11 @@ const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디�
 - template: 자동차로 달리는 레이싱이면 race. 캐릭터나 동물이 앞으로 달리며 코인을 모으고 장애물을 피하는 게임이면 run. 그 밖에는 none.
 - look: template이 race나 run일 때 분위기. hero는 run일 때 주인공.
 - engine: 달리기, 피하기, 비행, 레이싱, 스포츠, 모험, 액션처럼 공간에서 움직이는 게임은 3d. 경영, 육성, 키우기, 주식, 타이쿤, 연애, 스토리, 퀴즈, 카드처럼 화면 버튼과 숫자 위주 게임은 ui. 아주 단순한 2D 아케이드만 2d.
+- 모든 게임에는 세계, 주인공, 걸린 것이 있어야 한다. '숫자 세기', '버튼 누르기', '카운터'처럼 추상적인 아이디어가 오면 그대로 만들지 말고 진짜 상황으로 바꾼다. 예: 숫자 카운터 → 로켓 발사 관제실에서 카운트다운을 맞추는 관제사, 클릭 게임 → 망해가는 붕어빵 가게를 살리는 사장님.
+- 제목은 숫자나 설명 대신 기억에 남는 이름으로 짓는다. 예: '끝없는 숫자 카운터'(나쁨) → '발사 10초 전'(좋음).
 - 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.
 반드시 아래 JSON만 출력한다:
-{"title":"짧은 제목","oneLine":"한 줄 설명","hook":"처음 10초에 빠져드는 순간","loop":"30초마다 반복되는 핵심 재미를 한 문장으로","state":["게임이 기억하는 값과 처음 값, 예: 현금 100000"],"actions":[{"input":"버튼 이름이나 키","effect":"누르면 정확히 무엇이 몇만큼 바뀌는지와 화면 반응"}],"progress":"갈수록 어떻게 어려워지고 무엇이 새로 열리는지","climax":"잊지 못할 마지막 순간","access":"손을 못 쓰거나 잘 못 보거나 못 듣는 사람도 똑같이 즐기는 방법","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|ui|2d","template":"race|run|none","look":{"sky":"sunset|day|night","ground":"grass|sand|snow|city","hero":"robot|soldier|horse|car"},"color":"#RRGGBB"}`;
+{"title":"짧은 제목","oneLine":"한 줄 설명","hook":"처음 10초에 빠져드는 순간","loop":"30초마다 반복되는 핵심 재미를 한 문장으로","state":["게임이 기억하는 값과 처음 값, 예: 현금 100000"],"actions":[{"input":"버튼 이름이나 키","effect":"누르면 정확히 무엇이 몇만큼 바뀌는지와 화면 반응"}],"progress":"갈수록 어떻게 어려워지고 무엇이 새로 열리는지","climax":"잊지 못할 마지막 순간","scene":"표지 그림용 영어 한 문단. 영화 포스터처럼 구체적인 한 장면: 누가(나이, 옷, 표정), 어디서(장소, 시간, 날씨), 무엇을 하는 극적인 순간인지, 카메라 각도와 빛","access":"손을 못 쓰거나 잘 못 보거나 못 듣는 사람도 똑같이 즐기는 방법","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|ui|2d","template":"race|run|none","look":{"sky":"sunset|day|night","ground":"grass|sand|snow|city","hero":"robot|soldier|horse|car"},"color":"#RRGGBB"}`;
 
 const BUILD_SYS = `너는 슈퍼셀, 부두 같은 회사의 최고 모바일 게임 개발자야. 기획서를 받아 앱스토어 인기 게임처럼 예쁘고 손맛 좋은 HTML5 게임 하나를 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
@@ -324,26 +326,40 @@ async function gemini(system, user, json, lang, check, images) {
   throw new Error(/ 5\d\d| 429| 408/.test(last) ? BUSY[lang] || BUSY.ko : last);
 }
 
+const SCENE_SYS = `You are the art director of a top mobile game studio. Read the game info and write ONE English paragraph (60-90 words) describing the single best key art scene for its store thumbnail, like a movie poster.
+Rules:
+- A real, specific moment from inside the game world: who (age, clothes, a strong emotion on the face), where (a detailed place, time of day, weather), and the dramatic action happening right now.
+- If the game idea is abstract (numbers, counting, clicking, quiz), invent a concrete story world for it, for example counting becomes a mission control countdown before a rocket launch.
+- Never: robots or mascots unless the game is about them, floating icons, stickers, coins flying around, UI, numbers, text, signs, logos.
+- Add camera angle and lighting (low angle, close-up, golden hour, neon night, rim light).
+Output only the paragraph.`;
+
 const ART_STYLE = {
-  ui: 'refined editorial illustration with soft 3D depth, matte materials, gentle gradients and film grain',
-  '3d': 'stylized cinematic 3D render, soft global illumination, atmospheric haze, shallow depth of field',
-  '2d': 'elegant painterly illustration with layered depth and soft light, like a premium indie game'
+  ui: 'high-end 3D animated feature film look, Pixar and Disney quality, glossy materials, soft cinematic lighting',
+  '3d': 'high-end 3D animated feature film look, dynamic camera angle, motion and energy, cinematic lighting',
+  '2d': 'high-end 3D animated feature film look, colorful and cozy, soft cinematic lighting'
 };
 async function art(plan) {
   if (!imageModels.length) await discover();
   const style = ART_STYLE[plan?.engine] || ART_STYLE.ui;
+  let scene = String(plan?.scene || '').trim();
+  if (scene.length < 40) {
+    try { scene = (await gemini(SCENE_SYS, JSON.stringify({ title: plan?.title, oneLine: plan?.oneLine, hook: plan?.hook, loop: plan?.loop, goal: plan?.goal, climax: plan?.climax, idea: plan?.idea }), false, 'en')).trim().replace(/^["']|["']$/g, ''); } catch { scene = ''; }
+  }
+  if (scene.length < 40) scene = `A dramatic moment from the game "${String(plan?.title || '').slice(0, 30)}": ${plan?.oneLine || ''} ${plan?.hook || ''}`;
   const prompt = [
-    `Premium cover art for a mobile game called "${plan?.title || ''}" about: ${plan?.oneLine || ''}. ${plan?.goal ? 'Goal: ' + plan.goal + '.' : ''}`,
-    `Art direction: ${style}. Quality bar of Apple Arcade key art, Monument Valley, Alto's Odyssey, Sky. Sophisticated, calm and expensive looking.`,
-    'Composition: vertical 9:16. One clear hero object or place as the focal point in the upper half, with a strong silhouette. Rich atmosphere and depth. The lower third is quieter and darker so game buttons can sit on top.',
-    'Color: a tasteful limited palette of 2 or 3 harmonious main colors with one warm accent. Soft rim light, no harsh saturation.',
-    'Strictly avoid: people, faces, characters with eyes, mascots, cartoon expressions, emoji style, sticker or clip-art style, thick black outlines, arrows, floating coins or icons, UI, buttons, charts drawn as UI, text, letters, numbers, logos, watermarks, borders, collage.'
+    `Vertical 3:4 key art poster for a top grossing mobile game. Scene: ${scene}`,
+    `Style: ${style}. Looks like a frame from a blockbuster animated movie, ultra detailed, sharp focus, rich harmonious colors, strong contrast, cinematic depth of field, believable characters with expressive faces and realistic proportions.`,
+    'One clear focal point in the middle, a detailed environment all around it. Mature and stylish, made for teenagers and adults, not for toddlers.',
+    'Keep the top 25% calm (sky, wall, soft light) with no important details, a title logo goes there later.',
+    'Absolutely no text, letters, words, numbers, signs, logos or symbols anywhere.',
+    'Avoid: cartoon mascot, chibi, sticker style, clip art, flat icons, floating coins or badges, plus signs, UI screenshots, borders, watermarks, deformed hands or faces.'
   ].join(' ');
   let last = 'no image model';
   if (process.env.OPENAI_API_KEY) {
     const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 150000);
     try {
-      const r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.OPENAI_API_KEY }, body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1', prompt, size: '1024x1536', quality: process.env.OPENAI_IMAGE_QUALITY || 'medium', n: 1 }) });
+      const r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.OPENAI_API_KEY }, body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1', prompt, size: '1024x1536', quality: process.env.OPENAI_IMAGE_QUALITY || 'high', n: 1 }) });
       const d = await r.json().catch(() => ({}));
       const b = d.data && d.data[0];
       if (b && b.b64_json) return 'data:image/png;base64,' + b.b64_json;
@@ -353,7 +369,7 @@ async function art(plan) {
   }
   const list = [process.env.GEMINI_IMAGE_MODEL, goodImg, ...imageModels].filter(Boolean);
   for (const model of [...new Set(list)].slice(0, 4)) {
-    for (const cfg of [{ responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '9:16' } }, { responseModalities: ['TEXT', 'IMAGE'] }]) {
+    for (const cfg of [{ responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '3:4' } }, { responseModalities: ['TEXT', 'IMAGE'] }]) {
       const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 90000);
       try {
         const r = await fetch(`${BASE}/models/${model}:generateContent`, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: cfg }) });
@@ -366,6 +382,15 @@ async function art(plan) {
       } catch (e) { last = `${model} ${e.name}`; } finally { clearTimeout(tm); }
     }
   }
+  try {
+    const seed = Math.floor(Math.random() * 1e6);
+    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.slice(0, 1500)) + `?width=768&height=1024&nologo=true&model=flux&seed=${seed}`;
+    const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 120000);
+    const r = await fetch(url, { signal: ctrl.signal }); clearTimeout(tm);
+    const type = r.headers.get('content-type') || '';
+    if (r.ok && type.startsWith('image/')) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 5000) return `data:${type.split(';')[0]};base64,${buf.toString('base64')}`; }
+    last += ' | free ' + r.status;
+  } catch (e) { last += ' | free ' + e.name; }
   throw new Error('art: ' + last);
 }
 
