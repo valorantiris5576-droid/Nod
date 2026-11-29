@@ -1,4 +1,3 @@
-
 import { FaceLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
@@ -88,32 +87,50 @@ export class FaceControl {
     const now = performance.now();
     if (!lm) {
       if (!this.lostAt) this.lostAt = now;
-      if (now - this.lostAt > 400) { this.release(); this.status({ text: '얼굴이 안 보여요' }); }
-      if (now - this.lostAt > 4000 && this.base) this.base = null, this.samples = [];
+      const gone = now - this.lostAt;
+      if (gone > 400) { this.release(); this.status({ text: '얼굴이 안 보여요', hold: this.base && !this.goneSent ? Math.min(1, (gone - 400) / 2600) : 0 }); }
+      if (gone > 3000 && !this.goneSent && this.base) { this.goneSent = true; this.send('gone'); }
+      if (gone > 4000 && this.base) this.base = null, this.samples = [];
       return;
     }
     this.lostAt = 0;
+    this.goneSent = false;
 
-    const nose = lm[1], L = lm[234], R = lm[454], T = lm[10], B = lm[152];
-    const eyeL = lm[33], eyeR = lm[263];
-    const fw = Math.max(0.0001, Math.hypot(R.x - L.x, R.y - L.y));
+    const nose = lm[1], T = lm[10], B = lm[152];
+    const eyeL = lm[33], eyeR = lm[263], inL = lm[133], inR = lm[362], bridge = lm[168];
     const fh = Math.max(0.0001, Math.hypot(B.x - T.x, B.y - T.y));
-    const yawRaw = (nose.x - (L.x + R.x) / 2) / fw;
-    const eyeY = (eyeL.y + eyeR.y) / 2;
-    const pitchRaw = ((nose.y - eyeY) / fh) * 0.6 + ((nose.y - (T.y + B.y) / 2) / fh) * 0.4;
+    const ed = Math.max(0.0001, Math.hypot(eyeR.x - eyeL.x, eyeR.y - eyeL.y));
+    const ang = Math.atan2(eyeR.y - eyeL.y, eyeR.x - eyeL.x);
+    const ca = Math.cos(-ang), sa = Math.sin(-ang);
+    const ex = (eyeL.x + eyeR.x + inL.x + inR.x) / 4, ey = (eyeL.y + eyeR.y + inL.y + inR.y) / 4;
+    const rx = (p) => ((p.x - ex) * ca - (p.y - ey) * sa) / ed;
+    const ry = (p) => ((p.x - ex) * sa + (p.y - ey) * ca) / ed;
+    const yawRaw = rx(nose) * 0.75 + rx(bridge) * 0.25;
+    const pitchRaw = ry(nose) * 1.25 - ry(bridge) * 0.5;
     const bs = {};
     ((r.faceBlendshapes && r.faceBlendshapes[0] && r.faceBlendshapes[0].categories) || []).forEach(c => { bs[c.categoryName] = c.score; });
 
-    const k = 0.45;
+    const k = 0.3;
     this.sy = this.sy === null ? yawRaw : this.sy + (yawRaw - this.sy) * k;
     this.sp = this.sp === null ? pitchRaw : this.sp + (pitchRaw - this.sp) * k;
 
+    const mouthW0 = Math.max(0.0001, Math.hypot(lm[61].x - lm[291].x, lm[61].y - lm[291].y));
+    const ratio = Math.hypot(lm[13].x - lm[14].x, lm[13].y - lm[14].y) / mouthW0;
+    this.sr = this.sr === undefined ? ratio : this.sr + (ratio - this.sr) * 0.4;
     if (!this.base) {
       this.samples.push([this.sy, this.sp]);
-      if (this.samples.length >= 18) {
-        const s = this.samples.slice(-12).reduce((a, x) => [a[0] + x[0], a[1] + x[1]], [0, 0]);
-        this.base = { yaw: s[0] / 12, pitch: s[1] / 12 };
-        this.status({ text: '준비 완료' });
+      this.mrest = this.mrest === undefined ? this.sr : Math.min(this.mrest * 0.9 + this.sr * 0.1, Math.max(this.mrest, this.sr));
+      if (this.samples.length > 20) this.samples.shift();
+      const w = this.samples.slice(-15);
+      if (w.length >= 15) {
+        const ys = w.map(x => x[0]), ps = w.map(x => x[1]);
+        const still = Math.max(...ys) - Math.min(...ys) < 0.05 && Math.max(...ps) - Math.min(...ps) < 0.05;
+        if (still) {
+          const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+          this.base = { yaw: med(ys), pitch: med(ps) };
+          this.pend = null;
+          this.status({ text: '준비 완료' });
+        } else this.status({ text: '정면을 보고 가만히 있어 주세요' });
       }
       return;
     }
@@ -121,8 +138,8 @@ export class FaceControl {
     const sens = this.p.sens || 1;
     const dy = (this.sy - this.base.yaw) * (this.p.mirror ? -1 : 1);
     const dp = (this.sp - this.base.pitch) * (this.p.flipV ? -1 : 1);
-    const th = 0.075 / sens, tv = 0.04 / sens;
-    const thOut = th * 0.55, tvOut = tv * 0.55;
+    const th = 0.11 / sens, tv = 0.06 / sens;
+    const thOut = th * 0.5, tvOut = tv * 0.5;
     let h = this.h, vv = this.v;
     if (this.p.head) {
       if (h === 'ArrowLeft' && dy < thOut) h = null;
@@ -133,35 +150,52 @@ export class FaceControl {
       if (!vv) { if (dp < -tv) vv = 'ArrowUp'; else if (dp > tv) vv = 'ArrowDown'; }
       if (h && vv) { if (Math.abs(dy) / th > Math.abs(dp) / tv) vv = this.v === vv ? vv : null; else h = this.h === h ? h : null; }
     } else { h = null; vv = null; }
-    if (h !== this.h) { if (this.h) this.send('up', this.h); if (h) this.send('down', h); this.h = h; }
-    if (vv !== this.v) { if (this.v) this.send('up', this.v); if (vv) this.send('down', vv); this.v = vv; }
+    const key = (h || '') + '|' + (vv || '');
+    const cur = (this.h || '') + '|' + (this.v || '');
+    if (key !== cur) {
+      if (!this.pend || this.pend.key !== key) this.pend = { key, at: now };
+      if (now - this.pend.at >= (h || vv ? 150 : 60)) {
+        if (h !== this.h) { if (this.h) this.send('up', this.h); if (h) this.send('down', h); this.h = h; }
+        if (vv !== this.v) { if (this.v) this.send('up', this.v); if (vv) this.send('down', vv); this.v = vv; }
+        this.pend = null;
+      }
+    } else this.pend = null;
 
-    if (!h && !vv && Math.abs(dy) < thOut && Math.abs(dp) < tvOut) {
-      this.base.yaw += (this.sy - this.base.yaw) * 0.01;
-      this.base.pitch += (this.sp - this.base.pitch) * 0.01;
+    const adapt = this.adaptFn ? this.adaptFn() : false;
+    if (!this.h && !this.v) {
+      this.activeAt = 0;
+      if (Math.abs(dy) < th && Math.abs(dp) < tv) {
+        const r = adapt ? 0.02 : 0.01;
+        this.base.yaw += (this.sy - this.base.yaw) * r;
+        this.base.pitch += (this.sp - this.base.pitch) * r;
+      }
+    } else {
+      if (!this.activeAt) this.activeAt = now;
+      if (adapt && now - this.activeAt > 1200) {
+        this.base = { yaw: this.sy, pitch: this.sp };
+        this.release();
+        this.activeAt = 0;
+      }
     }
+    h = this.h; vv = this.v;
 
     let act = '';
     let hold = 0;
-    const lipGap = Math.hypot(lm[13].x - lm[14].x, lm[13].y - lm[14].y) / fh;
-    const mouthW = Math.max(0.0001, Math.hypot(lm[61].x - lm[291].x, lm[61].y - lm[291].y));
-    const ratio = Math.hypot(lm[13].x - lm[14].x, lm[13].y - lm[14].y) / mouthW;
-    const jaw = Math.max(bs.jawOpen || 0, Math.min(1, lipGap * 6), Math.min(1, ratio * 1.1));
+    const rest = this.mrest || 0;
+    const openBy = Math.max((bs.jawOpen || 0) / 0.4, (this.sr - rest) / 0.35);
     if (this.p.mouth) {
-      if (!this.mouthOpen && jaw > 0.38 && now - this.lastAct > 350) {
-        this.mouthOpen = true;
-        this.mouthAt = now;
-        this.held = false;
-        this.lastAct = now;
-        this.send('tap', ' ');
-        act = '입';
-      } else if (this.mouthOpen && jaw < 0.14) {
-        this.mouthOpen = false;
-      } else if (this.mouthOpen && !this.held) {
-        hold = Math.min(1, (now - this.mouthAt) / 1000);
-        if (hold >= 1) { this.held = true; hold = 0; this.send('menu'); act = 'MENU'; }
-      }
+      if (!this.mouthOpen && openBy >= 1) {
+        if (!this.mOpenAt) this.mOpenAt = now;
+        if (now - this.mOpenAt >= 130 && now - this.lastAct > 450) {
+          this.mouthOpen = true;
+          this.lastAct = now;
+          this.send('tap', ' ');
+          act = '입';
+        }
+      } else if (!this.mouthOpen) this.mOpenAt = 0;
+      if (this.mouthOpen && openBy < 0.45) { this.mouthOpen = false; this.mOpenAt = 0; }
     }
+
     const blink = Math.min(bs.eyeBlinkLeft || 0, bs.eyeBlinkRight || 0);
     if (this.p.blink) {
       if (!this.eyesClosed && blink > 0.5) {
@@ -178,12 +212,12 @@ export class FaceControl {
         }
       } else if (this.eyesClosed && blink < 0.3) {
         this.eyesClosed = false;
-      } else if (this.eyesClosed && !this.eyeHeld) {
+      } else if (this.eyesClosed && !this.eyeHeld && !this.p.mouth) {
         const e = Math.min(1, (now - this.eyesAt) / 1300);
         if (e > 0.25) hold = Math.max(hold, e);
         if (e >= 1) { this.eyeHeld = true; hold = 0; this.send('menu'); act = 'MENU'; }
       }
     }
-    this.status({ text: [h && ARROW[h], vv && ARROW[vv], act].filter(Boolean).join(' ') || '·', hold });
+    this.status({ text: [h && ARROW[h], vv && ARROW[vv], act].filter(Boolean).join(' ') || '·', hold, px: -dy / th, py: dp / tv });
   }
 }

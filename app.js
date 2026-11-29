@@ -527,6 +527,11 @@ let camFailed = false;
 let appNav = false, navEl = null, navRep = null;
 const shown = id => !$(id).classList.contains('hidden');
 function sendKey(type, key) {
+  if (type === 'gone') {
+    if (current) { toast(t('hfGone')); return closeGame(); }
+    if (shown('#sheetBg')) return closeSheet();
+    return;
+  }
   if (type === 'menu') return onMenu();
   if (current && !appNav && !shown('#sheetBg') && !shown('#auth')) return $('#frame').contentWindow?.postMessage({ ap: 1, type, key }, '*');
   nav(type, key);
