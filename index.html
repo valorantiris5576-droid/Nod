@@ -1,0 +1,289 @@
+<!doctype html>
+
+<html lang="ko">
+
+<head>
+
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+
+<meta name="theme-color" content="#141414">
+
+<title>Nod</title>
+
+<link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11L12 4l8 7v9h-6v-6h-4v6H4z"/></symbol>
+
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+
+<symbol id="i-cplus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4 1.5 4 4"/></symbol>
+
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
+
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/></symbol>
+
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/></symbol>
+
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></symbol>
+
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15l4-5 3 3 5-6"/></symbol>
+
+<symbol id="i-pot" viewBox="0 0 24 24"><path d="M5 11h14v6a3 3 0 01-3 3H8a3 3 0 01-3-3z"/><path d="M3 11h18M10 8c0-2 2-2 2-4M14 8c0-2 2-2 2-4"/></symbol>
+
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M3 16l2-5h14l2 5v2H3z"/><path d="M7 11l2-4h6l2 4"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+
+<symbol id="i-game" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="16" cy="11.5" r=".8"/><circle cx="18" cy="13.5" r=".8"/></symbol>
+
+<symbol id="i-bomb" viewBox="0 0 24 24"><circle cx="11" cy="14" r="6"/><path d="M15 9.5l3-3M18 4v2M20 6h-2"/></symbol>
+
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4"/><path d="M8 11l-2 2a3 3 0 004 4l2-2"/><path d="M16 13l2-2a3 3 0 00-4-4l-2 2"/></symbol>
+
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h4l8 10h4M4 17h4l2.5-3M13.5 10L16 7h4"/><path d="M18 5l2 2-2 2M18 15l2 2-2 2"/></symbol>
+
+<symbol id="i-adj" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+
+<symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0"/></symbol>
+
+<symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6a1.5 1.5 0 013 0v5M11 11V5a1.5 1.5 0 013 0v6M14 11V7a1.5 1.5 0 013 0v7a6 6 0 01-6 6h-1a5 5 0 01-4-2l-3-4a1.5 1.5 0 012.5-1.6L8 14"/></symbol>
+
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></symbol>
+
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></symbol>
+
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></symbol>
+
+<symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><circle cx="9.5" cy="10" r=".8"/><circle cx="14.5" cy="10" r=".8"/><path d="M9.5 15c1.4 1 3.6 1 5 0"/></symbol>
+
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></symbol>
+
+<symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+
+</defs></svg>
+
+
+
+<div class="app">
+
+<main>
+
+<section class="sc" data-s="home">
+
+<div class="hd"><span>홈 <span class="dim">랭킹</span></span><span class="hdi"><svg class="i"><use href="#i-search"/></svg><svg class="i"><use href="#i-bell"/></svg></span></div>
+
+<div class="pills" id="pills"></div>
+
+<div class="g2" id="homeGrid"></div>
+
+</section>
+
+
+
+<section class="sc" data-s="find">
+
+<div class="hd"><span>발견</span><span class="hdi"><svg class="i"><use href="#i-adj"/></svg></span></div>
+
+<div class="box special"><p class="eyebrow">이번 주 특집</p><p class="big">한 손으로 끝내는 게임</p><p class="small">지하철에서도, 누워서도</p></div>
+
+<p class="sec">나한테 맞는 게임 <span>내 조작 기준</span></p>
+
+<div class="row" id="fitRow"></div>
+
+<p class="sec">취향이 비슷한 사람들이 좋아함 <span>더보기</span></p>
+
+<div class="row" id="likeRow"></div>
+
+<p class="sec">오늘의 도전 <span>순위 보기</span></p>
+
+<div class="box flex"><div><p class="t">한 고개 레이싱 · 1코스</p><p class="d">오늘 144명 도전 · 1위 0:42.10</p></div><button class="b bo" data-play="seed-race">도전</button></div>
+
+</section>
+
+
+
+<section class="sc" data-s="make">
+
+<div class="hd big-hd"><span>만들기</span></div>
+
+<p class="sec">내 게임 <span id="myCount"></span></p>
+
+<div class="row" id="myRow"></div>
+
+<p class="sec">한 문장이면 이렇게 돼요</p>
+
+<div class="how"><div class="hw"><svg class="i"><use href="#i-mic"/></svg></div><div><p class="t">말하거나 적어요</p><p class="d">장르를 몰라도 돼요</p></div></div>
+
+<div class="how"><div class="hw"><svg class="i"><use href="#i-doc"/></svg></div><div><p class="t">기획서를 먼저 봐요</p><p class="d">규칙과 조작을 확인하고 시작</p></div></div>
+
+<div class="how"><div class="hw"><svg class="i"><use href="#i-check"/></svg></div><div><p class="t">AI가 직접 해보고 고쳐요</p><p class="d">깨지지 않는 게임만 나와요</p></div></div>
+
+<div class="sugs" id="sugs"></div>
+
+<div class="inp">
+
+<textarea id="idea" rows="2" placeholder="어떤 게임을 만들까요?"></textarea>
+
+<div class="inp-row">
+
+<span class="hint" id="micHint"></span>
+
+<span class="inp-btns"><button class="ib" id="micBtn" aria-label="음성으로 말하기"><svg class="i"><use href="#i-mic"/></svg></button><button class="ib send" id="sendBtn" aria-label="보내기"><svg class="i"><use href="#i-up"/></svg></button></span>
+
+</div>
+
+</div>
+
+</section>
+
+
+
+<section class="sc" data-s="team">
+
+<div class="hd"><span>같이하기</span><span class="hdi"><svg class="i"><use href="#i-search"/></svg></span></div>
+
+<div class="two"><button class="b bo soon"><svg class="i"><use href="#i-plus"/></svg>방 만들기</button><button class="b bg soon"><svg class="i"><use href="#i-link"/></svg>초대 코드</button></div>
+
+<div class="box special flex-l soon"><svg class="i ic26"><use href="#i-shuffle"/></svg><div><p class="t">빠른 매칭</p><p class="d light">조작이 달라도 같이 할 수 있는 게임으로 연결해요</p></div></div>
+
+<p class="sec">지금 열린 방 <span>2개</span></p>
+
+<div class="rm"><div class="th" style="background:#0C447C;color:#B5D4F4"><svg class="i ic26"><use href="#i-car"/></svg></div><div class="grow"><p class="t">한 고개 레이싱 · 3/4명</p><span class="pl"><svg class="i"><use href="#i-smile"/></svg>머리</span><span class="pl"><svg class="i"><use href="#i-hand"/></svg>터치</span></div><button class="b bg soon">입장</button></div>
+
+<div class="rm"><div class="th" style="background:#72243E;color:#F4C0D1"><svg class="i ic26"><use href="#i-bomb"/></svg></div><div class="grow"><p class="t">폭탄 돌리기 · 2/6명</p><span class="pl"><svg class="i"><use href="#i-mic"/></svg>음성</span><span class="pl"><svg class="i"><use href="#i-hand"/></svg>터치</span></div><button class="b bg soon">입장</button></div>
+
+<p class="sec">접속한 친구 <span>전체</span></p>
+
+<div class="friends">
+
+<div><div class="av" style="background:#3C3489">예홍<span class="od"></span></div><p class="d">레이싱 중</p></div>
+
+<div><div class="av" style="background:#085041">윤서<span class="od"></span></div><p class="d">대기 중</p></div>
+
+<div><div class="av" style="background:#712B13">민준<span class="od"></span></div><p class="d">만드는 중</p></div>
+
+</div>
+
+</section>
+
+
+
+<section class="sc" data-s="me">
+
+<div class="hd big-hd"><span>마이페이지</span><span class="hdi"><svg class="i"><use href="#i-menu"/></svg></span></div>
+
+<div class="box pad16">
+
+<div class="flex-l"><div class="pfp"><svg class="i ic32"><use href="#i-user"/></svg></div><div><p class="t big-t" id="pName">플레이어</p><p class="d" id="pId">@player</p></div></div>
+
+<p class="follow">0 <span>팔로잉</span> &nbsp; 0 <span>팔로워</span></p>
+
+<div class="two"><button class="b bg soon">프로필 공유</button><button class="b bg" id="editName">프로필 편집</button></div>
+
+</div>
+
+<div class="box pad16 flex"><div><p class="d">내 코인</p><p class="t big-t coin"><span class="dot"></span>0</p><p class="d">지금은 모든 기능이 무료예요</p></div><div class="two-s"><button class="b bg soon">내역</button><button class="b bo soon">충전</button></div></div>
+
+<button class="menu-item" id="openSettings"><span><svg class="i"><use href="#i-face"/></svg>내 조작 설정</span><svg class="i"><use href="#i-chevron"/></svg></button>
+
+<button class="menu-item" id="openMine"><span><svg class="i"><use href="#i-game"/></svg>내가 만든 게임 <b id="mineN">0</b></span><svg class="i"><use href="#i-chevron"/></svg></button>
+
+<div class="footer"><p class="brand">Nod</p><p>개인정보처리방침 | 이용약관 | 운영정책 | 청소년보호정책<br>파트너 프로그램 | 고객센터</p></div>
+
+</section>
+
+</main>
+
+
+
+<nav class="nav">
+
+<button class="nv on" data-t="home"><svg class="i"><use href="#i-home"/></svg>홈</button>
+
+<button class="nv" data-t="find"><svg class="i"><use href="#i-compass"/></svg>발견</button>
+
+<button class="nv" data-t="make"><svg class="i"><use href="#i-cplus"/></svg>만들기</button>
+
+<button class="nv" data-t="team"><svg class="i"><use href="#i-users"/></svg>같이하기</button>
+
+<button class="nv" data-t="me"><svg class="i"><use href="#i-user"/></svg>내 정보</button>
+
+</nav>
+
+</div>
+
+
+
+<div class="ov hidden" id="player">
+
+<div class="pbar">
+
+<button class="ib" id="pBack" aria-label="뒤로"><svg class="i"><use href="#i-back"/></svg></button>
+
+<p class="t ptitle" id="pTitle"></p>
+
+<button class="ib" id="pFace" aria-label="몸으로 조작 켜기"><svg class="i"><use href="#i-face"/></svg></button>
+
+<button class="ib" id="pCode" aria-label="코드 설명"><svg class="i"><use href="#i-code"/></svg></button>
+
+<button class="ib" id="pSave" aria-label="파일로 저장"><svg class="i"><use href="#i-down"/></svg></button>
+
+</div>
+
+<iframe id="frame" sandbox="allow-scripts" allow="autoplay" title="게임"></iframe>
+
+<div class="cam hidden" id="cam"><video id="camVideo" playsinline muted></video><p id="camText">·</p><button class="cam-re" id="camRe" aria-label="다시 맞추기"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+
+</div>
+
+
+
+<div class="ov hidden" id="loader">
+
+<div class="ld">
+
+<p class="big" id="ldTitle">만드는 중</p>
+
+<p class="d" id="ldSub">보통 1~2분 걸려요</p>
+
+<ol class="steps" id="steps"></ol>
+
+<p class="d" id="ldNote"></p>
+
+</div>
+
+</div>
+
+
+
+<div class="sheet-bg hidden" id="sheetBg"><div class="sheet" id="sheet"></div></div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="app.js"></script>
+
+</body>
+
+</html>
