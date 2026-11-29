@@ -45,88 +45,84 @@
 <div class="app">
 <main>
 <section class="sc" data-s="home">
-<div class="hd"><span>홈 <span class="dim">랭킹</span></span><span class="hdi"><svg class="i"><use href="#i-search"/></svg><svg class="i"><use href="#i-bell"/></svg></span></div>
+<div class="hd"><span><span data-i="home">홈</span> <span class="dim" data-i="rank">랭킹</span></span><span class="hdi"><svg class="i"><use href="#i-search"/></svg><svg class="i"><use href="#i-bell"/></svg></span></div>
 <div class="pills" id="pills"></div>
 <div class="g2" id="homeGrid"></div>
 </section>
 
 <section class="sc" data-s="find">
-<div class="hd"><span>발견</span><span class="hdi"><svg class="i"><use href="#i-adj"/></svg></span></div>
-<div class="box special"><p class="eyebrow">이번 주 특집</p><p class="big">한 손으로 끝내는 게임</p><p class="small">지하철에서도, 누워서도</p></div>
-<p class="sec">나한테 맞는 게임 <span>내 조작 기준</span></p>
+<div class="hd"><span data-i="find">발견</span><span class="hdi"><svg class="i"><use href="#i-adj"/></svg></span></div>
+<div class="box special"><p class="eyebrow" data-i="spEyebrow"></p><p class="big" data-i="spBig"></p><p class="small" data-i="spSmall"></p></div>
+<p class="sec"><span data-i="fitSec"></span> <span data-i="fitSub"></span></p>
 <div class="row" id="fitRow"></div>
-<p class="sec">취향이 비슷한 사람들이 좋아함 <span>더보기</span></p>
+<p class="sec"><span data-i="likeSec"></span> <span data-i="more"></span></p>
 <div class="row" id="likeRow"></div>
-<p class="sec">오늘의 도전 <span>순위 보기</span></p>
-<div class="box flex"><div><p class="t">한 고개 레이싱 · 1코스</p><p class="d">아직 기록이 없어요 · 1등 자리 비어 있음</p></div><button class="b bo" data-play="seed-race">도전</button></div>
+<p class="sec"><span data-i="chSec"></span> <span data-i="chRank"></span></p>
+<div class="box flex"><div><p class="t" data-i="chTitle"></p><p class="d" data-i="chSub"></p></div><button class="b bo" data-play="seed-race" data-i="chGo"></button></div>
 </section>
 
 <section class="sc" data-s="make">
-<div class="hd big-hd"><span>만들기</span></div>
-<p class="sec">내 게임 <span id="myCount"></span></p>
+<div class="hd big-hd"><span data-i="make"></span></div>
+<p class="sec"><span data-i="myGames"></span> <span id="myCount"></span></p>
 <div class="row" id="myRow"></div>
 <div class="inp">
-<textarea id="idea" rows="2" placeholder="어떤 게임을 만들까요?"></textarea>
+<textarea id="idea" rows="2" data-ph="ideaPh"></textarea>
 <div class="inp-row">
 <span class="hint" id="micHint"></span>
-<span class="inp-btns"><button class="ib" id="micBtn" aria-label="음성으로 말하기"><svg class="i"><use href="#i-mic"/></svg></button><button class="ib send" id="sendBtn" aria-label="보내기"><svg class="i"><use href="#i-up"/></svg></button></span>
+<span class="inp-btns"><button class="ib" id="micBtn" data-aria="micAria"><svg class="i"><use href="#i-mic"/></svg></button><button class="ib send" id="sendBtn" data-aria="sendAria"><svg class="i"><use href="#i-up"/></svg></button></span>
 </div>
 </div>
 </section>
 
 <section class="sc" data-s="team">
-<div class="hd"><span>같이하기</span><span class="hdi"><svg class="i"><use href="#i-search"/></svg></span></div>
-<div class="two"><button class="b bo soon"><svg class="i"><use href="#i-plus"/></svg>방 만들기</button><button class="b bg soon"><svg class="i"><use href="#i-link"/></svg>초대 코드</button></div>
-<div class="box special flex-l soon"><svg class="i ic26"><use href="#i-shuffle"/></svg><div><p class="t">빠른 매칭</p><p class="d light">조작이 달라도 같이 할 수 있는 게임으로 연결해요</p></div></div>
-<p class="sec">지금 열린 방 <span>2개</span></p>
-<div class="rm"><div class="th" style="background:#0C447C;color:#B5D4F4"><svg class="i ic26"><use href="#i-car"/></svg></div><div class="grow"><p class="t">한 고개 레이싱 · 3/4명</p><span class="pl"><svg class="i"><use href="#i-smile"/></svg>머리</span><span class="pl"><svg class="i"><use href="#i-hand"/></svg>터치</span></div><button class="b bg soon">입장</button></div>
-<div class="rm"><div class="th" style="background:#72243E;color:#F4C0D1"><svg class="i ic26"><use href="#i-bomb"/></svg></div><div class="grow"><p class="t">폭탄 돌리기 · 2/6명</p><span class="pl"><svg class="i"><use href="#i-mic"/></svg>음성</span><span class="pl"><svg class="i"><use href="#i-hand"/></svg>터치</span></div><button class="b bg soon">입장</button></div>
-<p class="sec">접속한 친구 <span>전체</span></p>
-<div class="friends">
-<div><div class="av" style="background:#3C3489">예홍<span class="od"></span></div><p class="d">레이싱 중</p></div>
-<div><div class="av" style="background:#085041">윤서<span class="od"></span></div><p class="d">대기 중</p></div>
-<div><div class="av" style="background:#712B13">민준<span class="od"></span></div><p class="d">만드는 중</p></div>
-</div>
+<div class="hd"><span data-i="team"></span><span class="hdi"><svg class="i"><use href="#i-search"/></svg></span></div>
+<div class="two"><button class="b bo" id="roomMake"><svg class="i"><use href="#i-plus"/></svg><span data-i="roomMake"></span></button><button class="b bg" id="roomCode"><svg class="i"><use href="#i-link"/></svg><span data-i="inviteCode"></span></button></div>
+<div class="box special flex-l" id="quick"><svg class="i ic26"><use href="#i-shuffle"/></svg><div><p class="t" data-i="quickT"></p><p class="d light" data-i="quickD"></p></div></div>
+<p class="sec"><span data-i="openRooms"></span> <span>0</span></p>
+<div class="empty"><p class="t" data-i="roomsEmptyT"></p><p class="d" data-i="roomsEmptyD"></p></div>
+<p class="sec"><span data-i="friendsSec"></span> <span>0</span></p>
+<div class="empty"><p class="t" data-i="guestT"></p><p class="d" data-i="guestD"></p><div class="two"><button class="b bo" id="invite"><svg class="i"><use href="#i-users"/></svg><span data-i="inviteBtn"></span></button><button class="b bg" id="login" data-i="loginBtn"></button></div></div>
 </section>
 
 <section class="sc" data-s="me">
-<div class="hd big-hd"><span>마이페이지</span><span class="hdi"><svg class="i"><use href="#i-menu"/></svg></span></div>
+<div class="hd big-hd"><span data-i="meHd"></span></div>
 <div class="box pad16">
-<div class="flex-l"><div class="pfp"><svg class="i ic32"><use href="#i-user"/></svg></div><div><p class="t big-t" id="pName">플레이어</p><p class="d" id="pId">@player</p></div></div>
-<p class="follow">0 <span>팔로잉</span> &nbsp; 0 <span>팔로워</span></p>
-<div class="two"><button class="b bg soon">프로필 공유</button><button class="b bg" id="editName">프로필 편집</button></div>
+<div class="flex-l"><div class="pfp"><svg class="i ic32"><use href="#i-user"/></svg></div><div><p class="t big-t" id="pName"></p><p class="d" id="pId">@player</p></div></div>
+<p class="follow">0 <span data-i="following"></span> &nbsp; 0 <span data-i="follower"></span></p>
+<div class="two"><button class="b bg" id="shareProfile" data-i="shareProfile"></button><button class="b bg" id="editName" data-i="editProfile"></button></div>
 </div>
-<button class="menu-item" id="openSettings"><span><svg class="i"><use href="#i-face"/></svg>내 조작 설정</span><svg class="i"><use href="#i-chevron"/></svg></button>
-<button class="menu-item" id="openMine"><span><svg class="i"><use href="#i-game"/></svg>내가 만든 게임 <b id="mineN">0</b></span><svg class="i"><use href="#i-chevron"/></svg></button>
-<div class="footer"><p class="brand">Nod</p><p>개인정보처리방침 | 이용약관 | 운영정책 | 청소년보호정책<br>파트너 프로그램 | 고객센터</p></div>
+<button class="menu-item" id="openSettings"><span><svg class="i"><use href="#i-face"/></svg><span data-i="menuSettings"></span></span><svg class="i"><use href="#i-chevron"/></svg></button>
+<button class="menu-item" id="openMine"><span><svg class="i"><use href="#i-game"/></svg><span data-i="menuMine"></span> <b id="mineN">0</b></span><svg class="i"><use href="#i-chevron"/></svg></button>
+<button class="menu-item" id="openLang"><span><svg class="i"><use href="#i-compass"/></svg><span data-i="menuLang"></span> <b id="langN"></b></span><svg class="i"><use href="#i-chevron"/></svg></button>
+<div class="footer"><p class="brand">Nod</p><p><span data-i="foot1"></span><br><span data-i="foot2"></span></p></div>
 </section>
 </main>
 
 <nav class="nav">
-<button class="nv on" data-t="home"><svg class="i"><use href="#i-home"/></svg>홈</button>
-<button class="nv" data-t="find"><svg class="i"><use href="#i-compass"/></svg>발견</button>
-<button class="nv" data-t="make"><svg class="i"><use href="#i-cplus"/></svg>만들기</button>
-<button class="nv" data-t="team"><svg class="i"><use href="#i-users"/></svg>같이하기</button>
-<button class="nv" data-t="me"><svg class="i"><use href="#i-user"/></svg>내 정보</button>
+<button class="nv on" data-t="home"><svg class="i"><use href="#i-home"/></svg><span data-i="home"></span></button>
+<button class="nv" data-t="find"><svg class="i"><use href="#i-compass"/></svg><span data-i="find"></span></button>
+<button class="nv" data-t="make"><svg class="i"><use href="#i-cplus"/></svg><span data-i="make"></span></button>
+<button class="nv" data-t="team"><svg class="i"><use href="#i-users"/></svg><span data-i="team"></span></button>
+<button class="nv" data-t="me"><svg class="i"><use href="#i-user"/></svg><span data-i="me"></span></button>
 </nav>
 </div>
 
 <div class="ov hidden" id="player">
 <div class="pbar">
-<button class="ib" id="pBack" aria-label="뒤로"><svg class="i"><use href="#i-back"/></svg></button>
+<button class="ib" id="pBack" data-aria="aBack"><svg class="i"><use href="#i-back"/></svg></button>
 <p class="t ptitle" id="pTitle"></p>
-<button class="ib" id="pFace" aria-label="몸으로 조작 켜기"><svg class="i"><use href="#i-face"/></svg></button>
-<button class="ib" id="pCode" aria-label="코드 설명"><svg class="i"><use href="#i-code"/></svg></button>
-<button class="ib" id="pSave" aria-label="파일로 저장"><svg class="i"><use href="#i-down"/></svg></button>
+<button class="ib" id="pFace" data-aria="aFace"><svg class="i"><use href="#i-face"/></svg></button>
+<button class="ib" id="pCode" data-aria="aCode"><svg class="i"><use href="#i-code"/></svg></button>
+<button class="ib" id="pSave" data-aria="aSave"><svg class="i"><use href="#i-down"/></svg></button>
 </div>
-<iframe id="frame" sandbox="allow-scripts" allow="autoplay" title="게임"></iframe>
-<div class="cam hidden" id="cam"><video id="camVideo" playsinline muted></video><p id="camText">·</p><button class="cam-re" id="camRe" aria-label="다시 맞추기"><svg class="i"><use href="#i-refresh"/></svg></button></div>
+<iframe id="frame" sandbox="allow-scripts" allow="autoplay" data-title="aFrame"></iframe>
+<div class="cam hidden" id="cam"><video id="camVideo" playsinline muted></video><p id="camText">·</p><button class="cam-re" id="camRe" data-aria="aRecal"><svg class="i"><use href="#i-refresh"/></svg></button></div>
 </div>
 
 <div class="ov hidden" id="loader">
 <div class="ld">
-<p class="big" id="ldTitle">만드는 중</p>
-<p class="d" id="ldSub">보통 1~2분 걸려요</p>
+<p class="big" id="ldTitle"></p>
+<p class="d" id="ldSub" data-i="ldSub"></p>
 <ol class="steps" id="steps"></ol>
 <p class="d" id="ldNote"></p>
 </div>
