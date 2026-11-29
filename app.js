@@ -1,201 +1,427 @@
-const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
-let good = null;
-const bad = {};
-let found = null;
-const LANG = { ko: '한국어', en: 'English', es: 'Español', ja: '日本語' };
-const BUSY = { ko: 'AI 서버가 지금 너무 붐벼요. 1분 뒤에 다시 해 주세요', en: 'The AI server is very busy right now. Please try again in a minute', es: 'El servidor de IA está muy ocupado. Inténtalo en un minuto', ja: 'AIサーバーが混み合っています。1分後にもう一度試してください' };
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const KEYS = 'ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space';
+import { FaceControl } from './face.js';
+import { T, LANGS, SPEECH, SEED_TEXT } from './i18n.js';
 
-const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디어와 플레이어 조작 프로필을 보고 짧고 재밌는 웹 게임 기획서를 만든다.
-규칙:
-- 조작 키는 ${KEYS} 중에서만 고르고 최대 5개까지 쓴다.
-- 게임의 모든 중요한 행동은 이 키들만으로 가능해야 한다. 마우스 드래그, 텍스트 입력, 빠른 연타가 필요하면 안 된다.
-- 플레이어 프로필에 빠른 반응이 어렵다고 되어 있으면 아주 짧은 타이밍 판정을 피한다.
-- 한 판은 1~5분. 바로 이해되는 승리 조건.
-- 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.
-반드시 아래 JSON만 출력한다:
-{"title":"짧은 제목","oneLine":"한 줄 설명","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"phaser|dom","color":"#RRGGBB"}`;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const icon = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const BUILD_SYS = `너는 최고의 HTML5 모바일 게임 개발자야. 기획서를 받아 플레이스토어 게임 수준의 완성도로 게임 하나를 만든다.
-출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
-기술 규칙:
-- 외부 스크립트는 https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js 하나만 쓸 수 있다. engine이 dom이면 외부 스크립트 없이 만든다.
-- 외부 이미지, 폰트, 소리 파일, fetch 요청 금지. 그래픽은 도형, 그라디언트, 캔버스 그리기, 이모지로 만든다.
-- 세로 모바일 화면을 꽉 채우고 창 크기가 바뀌어도 깨지지 않는다.
-- alert, confirm, prompt, localStorage를 쓰지 않는다. 무한 루프 금지.
-조작 규칙:
-- 기획서의 키만 쓴다. Space는 event.key === ' ' 로 확인한다. keydown을 꾹 누르면 반복 입력이 들어오므로 그것도 자연스럽게 처리한다.
-- 같은 행동을 하는 큰 터치 버튼(최소 64px)을 화면 아래에 둔다. 터치 버튼도 키와 똑같이 동작해야 한다.
-품질 규칙 (가장 중요):
-- 시작 화면: 제목, 한 줄 설명, 조작법(키와 행동을 아이콘과 함께), "시작 (스페이스)" 버튼(출력 언어로).
-- 결과 화면: 점수, 최고 기록, "다시 하기 (스페이스)"(출력 언어로).
-- 손맛: 파티클, 부드러운 이동(보간/트윈), 점수 팝업, 가벼운 화면 흔들림, WebAudio로 만든 짧은 효과음.
-- 깔끔한 색 조합과 그림자, 둥근 모서리. 허접해 보이면 실패다.
-접근성 규칙 (반드시):
-- 색만으로 구분하지 않는다. 모양, 아이콘, 글자를 같이 쓴다.
-- 글자는 최소 18px, 배경과 대비가 높다.
-- 모든 소리에는 화면 표시(아이콘, 글자, 번쩍임 없는 효과)가 같이 나온다.
-- window.ANYPLAY.speed(0.5~1.5)를 모든 속도와 타이머에 곱한다. window.ANYPLAY가 없으면 1로 본다.
-- window.ANYPLAY.reduceMotion이 true면 화면 흔들림과 큰 움직임 효과를 끈다.
-- 1초에 3번 넘게 깜빡이는 효과 금지.
-- 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.`;
+const PALETTE = [['#3C3489', '#CECBF6'], ['#085041', '#9FE1CB'], ['#712B13', '#F5C4B3'], ['#0C447C', '#B5D4F4'], ['#3B6D11', '#C0DD97'], ['#72243E', '#F4C0D1']];
+const GENRE_ICON = { grow: 'mic', puzzle: 'game', race: 'car', sim: 'chart', action: 'bomb', etc: 'game' };
+const OLD_GENRE = { 키우기: 'grow', 퍼즐: 'puzzle', 레이싱: 'race', 시뮬: 'sim', 액션: 'action', 기타: 'etc' };
+const gkey = g => GENRE_ICON[g] ? g : OLD_GENRE[g] || 'etc';
+const OLD_TAG = { 머리: 'head', 터치: 'touch', 음성: 'voice', 같이: 'together' };
+const tkey = x => OLD_TAG[x] || x;
 
-const JUDGE_SYS = `너는 엄격한 게임 품질 심사관이야. 기획서와 HTML 게임 코드를 보고 아래 기준으로 10점 만점 점수를 준다.
-기준: 시작 화면과 결과 화면이 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 터치 버튼이 키와 같은 동작을 하는가, 색만으로 구분하는 곳이 없는가, 글자 18px 이상인가, 소리에 화면 표시가 같이 있는가, window.ANYPLAY.speed와 reduceMotion을 쓰는가, 손맛 효과가 있는가, 버그나 멈출 위험이 없는가, 외부 요청 규칙을 지키는가.
-반드시 아래 JSON만 출력한다:
-{"score":0,"problems":["고칠 점을 구체적으로"]}`;
+const SEEDS = [
+  { id: 'seed-idol', genre: 'grow', pal: 0, icon: 'mic', tags: ['head', 'touch', 'voice'], idea: '아이돌 연습생 7명을 100일 동안 키워서 데뷔시키는 육성 게임. 매일 훈련 종류를 고르면 능력치와 팬 수가 오르고, 100일째 데뷔 무대 점수가 나온다' },
+  { id: 'seed-stock', genre: 'sim', pal: 1, icon: 'chart', tags: ['touch', 'voice'], idea: '100만 원으로 가상 주식 3종목을 30일 동안 사고팔아 수익을 내는 게임. 하루가 지날 때마다 뉴스가 뜨고 가격이 변한다' },
+  { id: 'seed-tteok', genre: 'sim', pal: 2, icon: 'pot', tags: ['head', 'touch'], idea: '떡볶이 가게에서 손님 주문의 맵기 단계와 토핑을 골라 맞춰 내는 타이쿤 게임. 손님마다 성격이 다르다' },
+  { id: 'seed-race', genre: 'race', pal: 3, icon: 'car', tags: ['head', 'touch', 'together'], idea: '3차선 도로에서 좌우로 차선을 바꿔 장애물을 피하고 코인을 먹는 레이싱 게임. 갈수록 빨라진다' }
+];
+const GENRES = ['all', 'grow', 'puzzle', 'race', 'sim'];
 
-const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지하고, 원래 규칙(외부 요청 금지, 접근성 규칙, window.ANYPLAY 사용)을 지킨다.`;
+const DEFAULT_PROFILE = { name: '', head: true, mouth: true, blink: false, mirror: false, flipV: false, sens: 1, speed: 1, reduceMotion: false };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast(t('storageFull')); } };
+let profile = { ...DEFAULT_PROFILE, ...load('ap-profile', {}) };
+let games = load('ap-games', []);
+let plays = load('ap-plays', {});
+let covers = load('ap-covers', {});
+let genre = 'all';
+let lang = load('ap-lang', null) || (LANGS.find(([k]) => (navigator.language || 'ko').startsWith(k)) || ['ko'])[0];
+const t = (k, n) => { const v = (T[lang] || T.ko)[k] ?? T.ko[k] ?? k; return typeof v === 'string' && n !== undefined ? v.replace('{n}', n) : v; };
+const pname = () => profile.name || t('player');
+let current = null;
 
-const EXPLAIN_SYS = `너는 코딩을 처음 배우는 중학생에게 설명하는 친절한 선생님이야. HTML 게임 코드를 '출력 언어'로 쉽게 설명한다.
-아래 다섯 부분으로, 전체 300단어 이하, 짧은 문장으로 쓴다. 마크다운 기호는 쓰지 않고 각 부분 제목 앞에 번호만 붙인다.
-1. 이 게임은 어떻게 생겼나
-2. 게임이 계속 움직이는 원리
-3. 키보드와 터치를 받는 곳
-4. 난이도를 바꾸려면 어디를 고치나
-5. 직접 바꿔보면 재밌는 한 가지`;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove('show'), 2400);
+}
 
-const COVER_SYS = `너는 모바일 게임 표지 일러스트레이터야. 게임 정보를 보고 앱스토어 게임 아이콘처럼 멋진 표지 그림을 SVG 하나로 그린다.
-규칙:
-- <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> 로 시작하고 </svg> 로 끝난다. 다른 글은 쓰지 않는다.
-- 글자, script, 외부 이미지, 외부 폰트, 링크 금지.
-- 배경 전체를 그라디언트로 채우고, 게임의 주인공이나 핵심 물건을 가운데 크게 그린다.
-- 도형, 그라디언트, 그림자, 하이라이트로 입체감 있게. 허접하면 실패다.
-- 코드는 6000자 이하.`;
+function profileWords(p = profile) {
+  const w = ['화면 터치 가능'];
+  if (p.head) w.push('고개를 좌우와 위아래로 움직여 방향키 입력');
+  if (p.mouth) w.push('입을 벌려 스페이스 입력');
+  if (p.blink) w.push('두 번 깜빡여 스페이스 입력');
+  if (p.head || p.mouth || p.blink) w.push('손 대신 얼굴로 조작하므로 빠른 연타와 아주 짧은 타이밍은 어려움');
+  if (p.speed < 1) w.push('느린 속도를 선호');
+  if (p.reduceMotion) w.push('화면 흔들림과 큰 움직임에 민감');
+  return w;
+}
 
-async function discover() {
-  if (found) return found;
+function allGames() {
+  const mine = games.filter(g => !g.id.startsWith('seed-'));
+  const seeds = SEEDS.map(s => ({ ...s, ...(games.find(g => g.id === s.id) || {}), seed: true }));
+  return [...mine.map(g => ({ ...g, mine: true })), ...seeds].map(g => {
+    const tx = SEED_TEXT[g.id]?.[lang];
+    return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: plays[g.id] || 0, cover: covers[g.id] || g.cover };
+  });
+}
+
+function fmt(n) { try { return new Intl.NumberFormat(lang, { notation: 'compact' }).format(n || 0); } catch { return String(n || 0); } }
+
+function cardArt(g, mini) {
+  const [bg, ink] = PALETTE[g.pal ?? 0];
+  const count = `<span class="cnt">${icon('eye')}${fmt(g.plays)}</span>`;
+  const pic = g.cover ? `<img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(g.cover)}">` : icon(g.icon || 'game');
+  return `<div class="art" style="background:${bg};color:${ink}">${mini ? '' : count}${pic}</div>`;
+}
+
+function renderHome() {
+  $('#pills').innerHTML = GENRES.map(x => `<button class="pill ${x === genre ? 'on' : ''}" data-g="${x}">${t('g_' + x)}</button>`).join('');
+  const list = allGames().filter(g => genre === 'all' || g.genre === genre);
+  $('#homeGrid').innerHTML = list.length ? list.map(g => `
+    <button class="card" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><div class="tags">${g.tags.map(x => `<span class="tag">${t('tag_' + x)}</span>`).join('')}</div></div></button>`).join('')
+    : `<p class="d">${t('emptyGenre')}</p>`;
+}
+
+function renderFind() {
+  const all = allGames();
+  const played = all.some(g => g.plays > 0);
+  const mine = profile.head || profile.mouth || profile.blink ? 'head' : 'touch';
+  const fit = all.filter(g => (g.tags || []).includes(mine)).sort((a, b) => a.plays - b.plays);
+  const mini = g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`;
+  $('#fitRow').innerHTML = played ? fit.slice(0, 6).map(mini).join('')
+    : `<div class="empty"><p class="t">${t('fitEmptyT')}</p><p class="d">${t('fitEmptyD')}</p><button class="b bo" data-t="home">${t('fitEmptyB')}</button></div>`;
+  $('#likeRow').innerHTML = `<div class="empty"><p class="t">${t('likeEmptyT')}</p><p class="d">${t('likeEmptyD')}</p></div>`;
+}
+
+function renderMake() {
+  const mine = games.filter(g => !g.id.startsWith('seed-'));
+  $('#myCount').textContent = mine.length ? t('count', mine.length) : '';
+  $('#myRow').innerHTML = mine.map(g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`).join('') +
+    `<button class="mini add" id="focusIdea"><div class="art">${icon('plus')}</div><p class="t">${t('newGame')}</p></button>`;
+}
+
+function renderMe() {
+  $('#pName').textContent = pname();
+  $('#pId').textContent = '@' + (profile.name || 'player').replace(/\s+/g, '').toLowerCase();
+  $('#langN').textContent = (LANGS.find(([k]) => k === lang) || LANGS[0])[1];
+  $('#mineN').textContent = games.filter(g => !g.id.startsWith('seed-')).length;
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  $$('[data-i]').forEach(el => { el.textContent = t(el.dataset.i); });
+  $$('[data-ph]').forEach(el => { el.placeholder = t(el.dataset.ph); });
+  $$('[data-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.aria)); });
+  $$('[data-title]').forEach(el => { el.title = t(el.dataset.title); });
+}
+
+function renderAll() { applyLang(); renderHome(); renderFind(); renderMake(); renderMe(); }
+
+function go(tab) {
+  $$('.sc').forEach(s => s.classList.toggle('on', s.dataset.s === tab));
+  $$('.nv').forEach(n => n.classList.toggle('on', n.dataset.t === tab));
+  window.scrollTo(0, 0);
+}
+
+async function api(task, body) {
+  const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task, lang, ...body }) });
+  const d = await r.json().catch(() => ({ error: r.status === 504 ? 'Timeout (504)' : 'HTTP ' + r.status }));
+  if (!r.ok || d.error) throw new Error(d.error || 'HTTP ' + r.status);
+  return d;
+}
+
+const BRIDGE = "(function(){var S=__S__;window.ANYPLAY={speed:S.speed||1,reduceMotion:!!S.reduceMotion};function send(m){m.ap=1;try{parent.postMessage(m,'*')}catch(e){}}window.addEventListener('error',function(e){send({type:'error',msg:String(e.message||'error')+(e.lineno?' (line '+e.lineno+')':'')})});window.addEventListener('unhandledrejection',function(e){var r=e.reason;send({type:'error',msg:'Promise: '+String(r&&r.message||r)})});window.alert=function(){};window.confirm=function(){return true};window.prompt=function(){return ''};var KC={ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,' ':32,Enter:13};var CD={ArrowLeft:'ArrowLeft',ArrowUp:'ArrowUp',ArrowRight:'ArrowRight',ArrowDown:'ArrowDown',' ':'Space',Enter:'Enter'};function fire(t,k,rep){var a=document.activeElement;var tg=a&&a!==document.documentElement?a:(document.body||document);tg.dispatchEvent(new KeyboardEvent(t,{key:k,code:CD[k],keyCode:KC[k],which:KC[k],repeat:!!rep,bubbles:true,cancelable:true}))}var held={};function down(k){if(held[k])return;fire('keydown',k);held[k]=setInterval(function(){fire('keydown',k,true)},130)}function up(k){if(!held[k])return;clearInterval(held[k]);delete held[k];fire('keyup',k)}function tap(k){fire('keydown',k);setTimeout(function(){fire('keyup',k)},90)}window.addEventListener('message',function(e){var d=e.data||{};if(!d.ap)return;if(d.type==='down')down(d.key);if(d.type==='up')up(d.key);if(d.type==='tap')tap(d.key);if(d.type==='settings'){window.ANYPLAY.speed=d.speed;window.ANYPLAY.reduceMotion=d.reduceMotion}});window.addEventListener('load',function(){send({type:'ready'});if(!S.autotest)return;var keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '];var n=0;setTimeout(function(){tap(' ');var iv=setInterval(function(){tap(keys[Math.floor(Math.random()*keys.length)]);if(++n>=25){clearInterval(iv);setTimeout(function(){tap(' ');setTimeout(function(){send({type:'done',nodes:document.body?document.body.getElementsByTagName('*').length:0,canvases:document.getElementsByTagName('canvas').length})},400)},300)}},150)},700)})})();";
+
+function inject(code, opts) {
+  const b = '<script>' + BRIDGE.replace('__S__', JSON.stringify(opts)) + '<\/script>';
+  if (/<head[^>]*>/i.test(code)) return code.replace(/<head[^>]*>/i, m => m + b);
+  if (/<html[^>]*>/i.test(code)) return code.replace(/<html[^>]*>/i, m => m + '<head>' + b + '</head>');
+  return b + code;
+}
+
+function runTest(code) {
+  return new Promise(resolve => {
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-scripts');
+    f.style.cssText = 'position:fixed;left:-10000px;top:0;width:360px;height:640px;border:0';
+    const errors = [];
+    let done = false;
+    const onMsg = e => {
+      if (e.source !== f.contentWindow) return;
+      const d = e.data || {};
+      if (!d.ap) return;
+      if (d.type === 'error') errors.push(d.msg);
+      if (d.type === 'done') finish(d);
+    };
+    function finish(stats) {
+      if (done) return;
+      done = true;
+      window.removeEventListener('message', onMsg);
+      f.remove();
+      if (!stats) errors.push('The game did not respond within 9 seconds. It may be frozen or have an infinite loop');
+      else if (stats.nodes < 3 && stats.canvases === 0) errors.push('Nothing was drawn on the screen');
+      resolve([...new Set(errors)].slice(0, 8));
+    }
+    window.addEventListener('message', onMsg);
+    f.srcdoc = inject(code, { autotest: true, speed: 1, reduceMotion: true });
+    document.body.appendChild(f);
+    setTimeout(() => finish(null), 9000);
+  });
+}
+
+function setStep(i, state, note) {
+  const li = $$('#steps li')[i];
+  if (li) li.className = state;
+  if (note !== undefined) $('#ldNote').textContent = note;
+}
+
+async function buildGame(plan, idea, id) {
+  $('#steps').innerHTML = t('steps').map((s, i) => `<li><span class="n">${i + 1}</span>${s}</li>`).join('');
+  $('#ldTitle').textContent = plan.title || t('ldMaking');
+  $('#ldNote').textContent = '';
+  $('#loader').classList.remove('hidden');
   try {
-    const r = await fetch(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY } });
-    const d = await r.json();
-    const ver = n => Number((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]);
-    found = (d.models || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name.replace('models/', ''))
-      .filter(n => /gemini/.test(n) && /flash|pro/.test(n) && !/image|tts|audio|live|embed|vision|thinking-exp|robotics|computer/.test(n))
-      .sort((x, y) => (/flash/.test(y) - /flash/.test(x)) || ver(y) - ver(x));
-  } catch { found = []; }
-  return found;
-}
+    setStep(0, 'done');
+    setStep(1, 'on', t('nWriting'));
+    let { code } = await api('build', { plan });
+    setStep(1, 'done');
 
-async function models() {
-  const d = await discover();
-  const list = [process.env.GEMINI_MODEL, good, ...(d.length ? d : PREFER), ...PREFER].filter(Boolean);
-  const all = [...new Set(list)];
-  const ok = all.filter(m => !(bad[m] > Date.now()));
-  return (ok.length ? ok : all).slice(0, 10);
-}
+    setStep(2, 'on', t('nTesting'));
+    let errors = await runTest(code);
+    if (errors.length) {
+      setStep(2, 'on', t('nFound', errors.length));
+      const fixed = (await api('fix', { code, problems: errors })).code;
+      const again = await runTest(fixed);
+      if (again.length <= errors.length) { code = fixed; errors = again; }
+    }
+    setStep(2, errors.length ? 'fail' : 'done', errors.length ? t('nLeft') : '');
 
-async function call(model, system, user, json, think, ms) {
-  const cfg = json ? { responseMimeType: 'application/json', temperature: 0.6 } : { temperature: 0.8, maxOutputTokens: 60000 };
-  if (think) cfg.thinkingConfig = { thinkingLevel: 'low' };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    return await fetch(`${BASE}/models/${model}:generateContent`, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
-        generationConfig: cfg
-      })
-    });
-  } catch (e) {
-    return { ok: false, status: e.name === 'AbortError' ? 408 : 599, text: async () => String(e.message || e) };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function gemini(system, user, json, lang, check) {
-  user = `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`;
-  const end = Date.now() + 270000;
-  let last = '';
-  for (const model of await models()) {
-    for (let i = 0; i < 2; i++) {
-      const left = end - Date.now();
-      if (left < 8000) throw new Error(BUSY[lang] || BUSY.ko);
-      let r = await call(model, system, user, json, true, left);
-      if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now());
-      if (r.ok) {
-        const d = await r.json();
-        const text = (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-        if (text && (!check || check(text))) { good = model; return text; }
-        last = text ? 'bad output' : 'empty output';
-        continue;
+    setStep(3, 'on', t('nJudging'));
+    let score = null;
+    try {
+      const j = await api('judge', { plan, code });
+      score = j.score;
+      if (j.score < 8 && j.problems?.length) {
+        setStep(3, 'on', t('nBelow', j.score));
+        const better = (await api('fix', { code, problems: j.problems })).code;
+        const check = await runTest(better);
+        if (check.length <= errors.length) { code = better; score = Math.max(j.score, 8); }
       }
-      last = `Gemini ${r.status} (${model}): ${(await r.text()).slice(0, 200)}`;
-      if (good === model) good = null;
-      if (r.status === 429 || r.status === 404) { bad[model] = Date.now() + 10 * 60000; break; }
-      if ([500, 503, 408].includes(r.status)) { await wait(i ? 3000 : 1000); continue; }
-      break;
+      setStep(3, 'done', t('nScore', score));
+    } catch {
+      setStep(3, 'fail', t('nSkip'));
     }
-  }
-  throw new Error(/ 5\d\d| 429| 408/.test(last) ? BUSY[lang] || BUSY.ko : last);
-}
 
-const isJson = t => { try { parseJson(t); return true; } catch { return false; } };
-const isHtml = t => /<\/html>|<\/body>|<\/script>/i.test(clean(t));
-
-function clean(t) {
-  const m = t.match(/```(?:html|json)?\s*([\s\S]*?)```/i);
-  return (m ? m[1] : t).trim();
-}
-
-function parseJson(t) {
-  const s = clean(t);
-  const a = s.indexOf('{');
-  const b = s.lastIndexOf('}');
-  return JSON.parse(a >= 0 && b > a ? s.slice(a, b + 1) : s);
-}
-
-export default async function handler(req, res) {
-  if (req.method === 'GET' && (req.query?.check !== undefined || /[?&]check\b/.test(req.url || ''))) {
-    const list = await models();
-    const out = [];
-    for (const m of list.slice(0, 4)) {
-      const t0 = Date.now();
-      const r = await call(m, 'Reply with OK', 'ping', false, false, 20000);
-      out.push({ model: m, status: r.status || 200, ms: Date.now() - t0, note: r.ok ? 'OK' : (await r.text()).slice(0, 120) });
-    }
-    return res.json({ key: !!process.env.GEMINI_API_KEY, found: (found || []).slice(0, 12), test: out });
-  }
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 돼요' });
-  try {
-    if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY가 설정되지 않았어요');
-    const { task, idea, profile, plan, code, problems, lang } = req.body || {};
-    if (task === 'plan') {
-      const t = await gemini(PLAN_SYS, `아이디어: ${idea}\n플레이어 조작 프로필: ${(profile || []).join(', ')}`, true, lang, isJson);
-      return res.json({ plan: parseJson(t) });
-    }
-    if (task === 'build') {
-      const t = await gemini(BUILD_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, false, lang, isHtml);
-      return res.json({ code: clean(t) });
-    }
-    if (task === 'judge') {
-      const t = await gemini(JUDGE_SYS, `기획서:\n${JSON.stringify(plan)}\n\n코드:\n${code}`, true, lang, isJson);
-      return res.json(parseJson(t));
-    }
-    if (task === 'fix') {
-      const t = await gemini(FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, false, lang, isHtml);
-      return res.json({ code: clean(t) });
-    }
-    if (task === 'cover') {
-      const t = await gemini(COVER_SYS, `게임 정보:\n${JSON.stringify(plan)}`, false, lang);
-      const m = t.match(/<svg[\s\S]*<\/svg>/i);
-      const svg = m && !/<script|on\w+\s*=|href\s*=\s*["']?(?!#)/i.test(m[0]) ? m[0] : '';
-      return res.json({ svg });
-    }
-    if (task === 'explain') {
-      const t = await gemini(EXPLAIN_SYS, code, false, lang);
-      return res.json({ text: t.trim() });
-    }
-    return res.status(400).json({ error: '알 수 없는 작업이에요' });
+    setStep(4, 'on', t('nCover'));
+    try { const c = await api('cover', { plan }); if (c.svg) { covers[id || '_new'] = c.svg; } } catch {}
+    const g = {
+      id: id || 'g-' + Date.now().toString(36),
+      title: plan.title, oneLine: plan.oneLine, genre: gkey(plan.genre),
+      icon: GENRE_ICON[gkey(plan.genre)], pal: id ? (SEEDS.find(s => s.id === id)?.pal ?? 0) : Math.floor(Math.random() * PALETTE.length),
+      tags: ['head', 'touch'], plays: 0, plan, idea, code, score, createdAt: Date.now()
+    };
+    if (id) Object.assign(g, SEEDS.find(s => s.id === id) || {}, { title: plan.title, oneLine: plan.oneLine, plan, code, score });
+    if (covers._new) { covers[g.id] = covers._new; delete covers._new; }
+    save('ap-covers', covers);
+    games = [g, ...games.filter(x => x.id !== g.id)];
+    save('ap-games', games);
+    setStep(4, 'done');
+    renderAll();
+    return g;
   } catch (e) {
-    return res.status(500).json({ error: String(e.message || e) });
+    $('#ldNote').textContent = t('nFail') + e.message;
+    await new Promise(r => setTimeout(r, 2500));
+    throw e;
+  } finally {
+    $('#loader').classList.add('hidden');
   }
 }
+
+function openSheet(html) {
+  $('#sheet').innerHTML = html;
+  $('#sheetBg').classList.remove('hidden');
+}
+function closeSheet() { $('#sheetBg').classList.add('hidden'); }
+
+function planHtml(plan) {
+  const keyName = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: t('space'), ' ': t('space') };
+  const chip = (k, label) => `<button class="chip ${profile[k] ? 'on' : ''}" data-pk="${k}">${label}</button>`;
+  return `<h3>${esc(plan.title)}</h3><p class="d">${esc(plan.oneLine)}</p>
+  <p class="lbl">${t('win')}</p><p class="t" style="font-weight:500">${esc(plan.goal)}</p>
+  <p class="lbl">${t('rules')}</p><ul>${(plan.rules || []).map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+  <p class="lbl">${t('controls')}</p>${(plan.controls || []).map(c => `<div class="ctl"><span class="key">${keyName[c.key] || esc(c.key)}</span>${esc(c.action)}</div>`).join('')}
+  <p class="lbl">${t('myWay')}</p>${chip('head', t('chipHead'))}${chip('mouth', t('chipMouth'))}${chip('blink', t('chipBlink'))}${chip('reduceMotion', t('chipMotion'))}
+  <p class="d">${t('minutes', esc(plan.minutes || 3))}</p>
+  <div class="two"><button class="b bg" id="rePlan">${icon('refresh')}${t('replan')}</button><button class="b bo" id="doBuild">${t('build')}</button></div>`;
+}
+
+async function startCreate(idea, id) {
+  idea = (idea || '').trim();
+  if (!idea) { toast(t('needIdea')); $('#idea').focus(); return; }
+  openSheet(`<h3>${t('planning')}</h3><p class="d">${t('planningD')}</p>`);
+  let plan;
+  try { plan = (await api('plan', { idea, profile: profileWords() })).plan; }
+  catch (e) { openSheet(`<h3>${t('planFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`); return; }
+  openSheet(planHtml(plan));
+  $('#rePlan').onclick = () => startCreate(idea, id);
+  $('#doBuild').onclick = async () => {
+    closeSheet();
+    try { const g = await buildGame(plan, idea, id); $('#idea').value = ''; openGame(g); }
+    catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
+  };
+  $$('#sheet [data-pk]').forEach(c => c.onclick = () => { profile[c.dataset.pk] = !profile[c.dataset.pk]; save('ap-profile', profile); c.classList.toggle('on', profile[c.dataset.pk]); });
+}
+
+let face = null;
+function sendKey(type, key) { $('#frame').contentWindow?.postMessage({ ap: 1, type, key }, '*'); }
+
+async function toggleFace(force) {
+  const on = force ?? !face?.on;
+  if (!on) {
+    face?.stop();
+    $('#cam').classList.add('hidden');
+    $('#pFace').classList.remove('active');
+    return;
+  }
+  if (!profile.head && !profile.mouth && !profile.blink) { toast(t('camNeed')); return; }
+  $('#cam').classList.remove('hidden');
+  $('#pFace').classList.add('active');
+  face = face || new FaceControl(sendKey, s => { $('#camText').textContent = s.text; });
+  try { await face.start($('#camVideo'), profile); }
+  catch (e) {
+    toast(t('camFail') + (e.name === 'NotAllowedError' ? t('camPerm') : e.message));
+    toggleFace(false);
+  }
+}
+
+function openGame(g) {
+  if (!g?.code) return;
+  current = g;
+  plays[g.id] = (plays[g.id] || 0) + 1;
+  save('ap-plays', plays);
+  $('#pTitle').textContent = g.title;
+  $('#frame').srcdoc = inject(g.code, { speed: profile.speed, reduceMotion: profile.reduceMotion });
+  $('#player').classList.remove('hidden');
+  if (profile.head || profile.mouth || profile.blink) toggleFace(true);
+  setTimeout(() => $('#frame').focus(), 300);
+}
+
+function closeGame() {
+  toggleFace(false);
+  $('#player').classList.add('hidden');
+  $('#frame').srcdoc = '';
+  current = null;
+  renderAll();
+}
+
+async function playById(id) {
+  const g = allGames().find(x => x.id === id);
+  if (!g) return;
+  if (g.code) return openGame(games.find(x => x.id === id) || g);
+  startCreate(g.idea, g.id);
+}
+
+function settingsHtml() {
+  const row = (k, label) => `<label class="set-row"><span>${label}</span><input type="checkbox" data-sk="${k}" ${profile[k] ? 'checked' : ''}></label>`;
+  return `<h3>${t('setT')}</h3><p class="d">${t('setD')}</p>
+  ${row('head', t('sHead'))}
+  ${row('mouth', t('sMouth'))}
+  ${row('blink', t('sBlink'))}
+  ${row('mirror', t('sMirror'))}
+  ${row('flipV', t('sFlip'))}
+  ${row('reduceMotion', t('sMotion'))}
+  <label class="set-row"><span>${t('sSens')} <b id="sensV">${profile.sens.toFixed(1)}</b></span><input type="range" min="0.5" max="2" step="0.1" value="${profile.sens}" data-sr="sens"></label>
+  <label class="set-row"><span>${t('sSpeed')} <b id="speedV">${profile.speed.toFixed(1)}</b></span><input type="range" min="0.5" max="1.5" step="0.1" value="${profile.speed}" data-sr="speed"></label>
+  <div class="two"><button class="b bo" data-close>${t('saveBtn')}</button></div>`;
+}
+
+function openSettings() {
+  openSheet(settingsHtml());
+  $$('#sheet [data-sk]').forEach(c => c.onchange = () => { profile[c.dataset.sk] = c.checked; save('ap-profile', profile); renderFind(); });
+  $$('#sheet [data-sr]').forEach(r => r.oninput = () => {
+    profile[r.dataset.sr] = Number(r.value);
+    $('#' + r.dataset.sr + 'V').textContent = Number(r.value).toFixed(1);
+    save('ap-profile', profile);
+    $('#frame').contentWindow?.postMessage({ ap: 1, type: 'settings', speed: profile.speed, reduceMotion: profile.reduceMotion }, '*');
+  });
+}
+
+function openInvite() {
+  const msg = encodeURIComponent(t('inviteText') + ' ' + location.origin);
+  openSheet(`<h3>${t('inviteTitle')}</h3><p class="d">${t('inviteD')}</p>
+  ${navigator.share ? `<button class="menu-item" id="doShare"><span>${icon('link')}${t('inviteShare')}</span>${icon('chevron')}</button>` : ''}
+  <a class="menu-item" href="sms:?&body=${msg}"><span>${icon('doc')}${t('inviteSms')}</span>${icon('chevron')}</a>
+  <button class="menu-item" id="doCopy"><span>${icon('link')}${t('inviteCopy')}</span>${icon('chevron')}</button>
+  <div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
+}
+
+function openLang() {
+  openSheet(`<h3>${t('langT')}</h3>${LANGS.map(([k, n]) => `<button class="menu-item" data-lang="${k}"><span>${n}</span>${k === lang ? icon('check') : ''}</button>`).join('')}`);
+}
+
+let rec = null;
+let micOk = false;
+async function toggleMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast(t('micNo')); return; }
+  if (rec) { rec.stop(); return; }
+  if (!micOk) {
+    try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(x => x.stop()); micOk = true; }
+    catch { toast(t('micPerm')); return; }
+  }
+  rec = new SR();
+  rec.lang = SPEECH[lang] || 'ko-KR';
+  rec.interimResults = true;
+  rec.continuous = false;
+  const base = $('#idea').value ? $('#idea').value + ' ' : '';
+  rec.onresult = e => { $('#idea').value = base + [...e.results].map(r => r[0].transcript).join(''); };
+  rec.onstart = () => { $('#micBtn').classList.add('rec'); $('#micHint').textContent = t('listening'); };
+  rec.onend = () => { $('#micBtn').classList.remove('rec'); $('#micHint').textContent = ''; rec = null; };
+  rec.onerror = e => toast(e.error === 'not-allowed' ? t('micPerm') : e.error === 'no-speech' ? t('noSpeech') : t('micErr') + e.error);
+  rec.start();
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button, [data-play], #quick');
+  if (!b) return;
+  if (b.dataset.t) return go(b.dataset.t);
+  if (b.dataset.g) { genre = b.dataset.g; return renderHome(); }
+  if (b.dataset.play) return playById(b.dataset.play);
+  if (b.hasAttribute('data-close')) return closeSheet();
+  if (b.classList.contains('soon') || b.id === 'quick' || b.id === 'roomMake' || b.id === 'roomCode') return toast(t('roomSoon'));
+  if (b.id === 'login') return toast(t('loginSoon'));
+  if (b.id === 'invite' || b.id === 'shareProfile') return openInvite();
+  if (b.id === 'openLang') return openLang();
+  if (b.dataset.lang) { lang = b.dataset.lang; save('ap-lang', lang); closeSheet(); return renderAll(); }
+  if (b.id === 'doShare') { try { await navigator.share({ title: 'Nod', text: t('inviteText'), url: location.origin }); } catch {} return; }
+  if (b.id === 'doCopy') { try { await navigator.clipboard.writeText(t('inviteText') + ' ' + location.origin); toast(t('copied')); } catch { toast(location.origin); } return; }
+  if (b.id === 'focusIdea') return $('#idea').focus();
+  if (b.id === 'sendBtn') return startCreate($('#idea').value);
+  if (b.id === 'micBtn') return toggleMic();
+  if (b.id === 'openSettings') return openSettings();
+  if (b.id === 'openMine') return go('make');
+  if (b.id === 'editName') {
+    const n = window.prompt(t('nameAsk'), pname());
+    if (n && n.trim()) { profile.name = n.trim().slice(0, 20); save('ap-profile', profile); renderMe(); }
+    return;
+  }
+  if (b.id === 'pBack') return closeGame();
+  if (b.id === 'pFace') return toggleFace();
+  if (b.id === 'camRe') return face?.recalibrate();
+  if (b.id === 'pSave' && current) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([current.code], { type: 'text/html' }));
+    a.download = (current.title || 'game').replace(/[\\/:*?"<>|\s]+/g, '-') + '.html';
+    a.click();
+    return;
+  }
+  if (b.id === 'pCode' && current) {
+    openSheet(`<h3>${t('exT')}</h3><p class="d">${t('exLoading')}</p>`);
+    try { const { text } = await api('explain', { code: current.code }); openSheet(`<h3>${t('exT')}</h3><div class="explain">${esc(text)}</div><div class="two"><button class="b bo" data-close>${t('close')}</button></div>`); }
+    catch (err) { openSheet(`<h3>${t('exFail')}</h3><p class="d">${esc(err.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`); }
+  }
+});
+
+$('#sheetBg').addEventListener('click', e => { if (e.target.id === 'sheetBg') closeSheet(); });
+$('#idea').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); startCreate($('#idea').value); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#sheetBg').classList.contains('hidden')) closeSheet(); else if (current) closeGame(); } });
+
+renderAll();
+go('home');
