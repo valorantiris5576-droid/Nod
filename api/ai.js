@@ -29,16 +29,16 @@ const BUILD_SYS = `너는 슈퍼셀, 부두 같은 회사의 최고 모바일 �
 
 K 사용법 (이것만 쓴다):
 - K.w, K.h: 화면 크기(세로 모바일). K.time: 흐른 시간(초). K.t.lose, K.t.win: 현재 언어의 '게임 오버', '성공!' 글자.
-- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',icon:'⬆',label:'점프'}]): 화면 아래 큰 터치 버튼. 기획서의 키마다 하나씩 만든다. label은 출력 언어로 짧게.
-- K.screen({emoji,title,sub,controls:[['ArrowLeft','설명'],['Space','설명']],color}) : 멋진 시작 화면. Promise를 돌려주고 스페이스나 터치로 닫힌다.
-- K.screen({emoji,title:K.t.lose,score,best:K.best(score),color}): 결과 화면. '다시 하기'가 자동으로 들어간다.
+- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]): 화면 아래 큰 터치 버튼. 기획서의 키마다 하나씩 만든다. label은 출력 언어로 짧게.
+- K.screen({title,sub,controls:[['ArrowLeft','설명'],['Space','설명']],color}) : 멋진 시작 화면. Promise를 돌려주고 스페이스나 터치로 닫힌다.
+- K.screen({title:K.t.lose,score,best:K.best(score),color}): 결과 화면. '다시 하기'가 자동으로 들어간다.
 - K.loop(update(dt), draw(c)): dt는 이미 플레이어 속도 설정이 곱해진 초 단위 시간이다. 모든 움직임과 타이머에 dt를 쓴다. draw의 c는 캔버스 2D 컨텍스트.
 - 입력: K.down('ArrowLeft') 누르고 있는 동안 true, K.pressed('Space') 한 번 눌렀을 때 한 번만 true. 키 이름은 ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
-- K.hud([{icon:'🪙',label:'코인',value:12},{icon:'⏱',label:'시간',value:'0:30'}]): 위쪽 점수판. 최대 3개, 값이 바뀔 때만 호출한다. 점수판은 위 70px를 차지한다.
+- K.hud([{label:'코인',value:12},{label:'시간',value:'0:30'}]): 위쪽 점수판. 최대 3개, 값이 바뀔 때만 호출한다. 점수판은 위 70px를 차지한다.
 - 배경: K.bg.sky(c,위색,아래색,스크롤), K.bg.space(c,스크롤), K.bg.road(c,차선수,스크롤) → {x,w,lane(n)} 반환, K.bg.room(c,벽색,바닥색), K.bg.city(c,스크롤).
-- 그림: K.draw.character(c,x,y,크기,{skin,shirt,hair,mood:'happy'|'sad',walk:true}), K.draw.car(c,x,y,w,h,색,{down:true면 아래를 봄}), K.draw.blob(c,x,y,r,색) 귀여운 적, K.draw.plane(c,x,y,크기,색), K.draw.coin(c,x,y,r), K.draw.gem(c,x,y,크기,색), K.draw.star(c,x,y,r,색), K.draw.heart(c,x,y,크기,색), K.draw.ball(c,x,y,r,색), K.draw.rock(c,x,y,크기,색), K.draw.tree(c,x,y,크기), K.draw.cloud(c,x,y,크기,투명도), K.draw.building(c,x,바닥y,w,h,색), K.draw.bowl(c,x,y,크기,음식색), K.draw.emoji(c,'🍜',x,y,크기), K.draw.panel(c,x,y,w,h,{top,bottom,r}) 카드, K.draw.bar(c,x,y,w,h,0~1,색) 게이지, K.draw.text(c,글,x,y,{size,color,weight,stroke,align}) (기본은 가운데 정렬. 왼쪽부터 쓰려면 align:'left'를 꼭 넣는다), K.draw.rr(c,x,y,w,h,r) 둥근 사각형 경로, K.draw.shadow(c,x,y,w,h).
+- 그림: K.draw.character(c,x,y,크기,{skin,shirt,hair,mood:'happy'|'sad',walk:true}), K.draw.car(c,x,y,w,h,색,{down:true면 아래를 봄}), K.draw.blob(c,x,y,r,색) 귀여운 적, K.draw.plane(c,x,y,크기,색), K.draw.coin(c,x,y,r), K.draw.gem(c,x,y,크기,색), K.draw.star(c,x,y,r,색), K.draw.heart(c,x,y,크기,색), K.draw.ball(c,x,y,r,색), K.draw.rock(c,x,y,크기,색), K.draw.tree(c,x,y,크기), K.draw.cloud(c,x,y,크기,투명도), K.draw.building(c,x,바닥y,w,h,색), K.draw.bowl(c,x,y,크기,음식색), K.draw.icon(c,x,y,크기,색,'글자') 동그란 아이콘, K.draw.panel(c,x,y,w,h,{top,bottom,r}) 카드, K.draw.bar(c,x,y,w,h,0~1,색) 게이지, K.draw.text(c,글,x,y,{size,color,weight,stroke,align}) (기본은 가운데 정렬. 왼쪽부터 쓰려면 align:'left'를 꼭 넣는다), K.draw.rr(c,x,y,w,h,r) 둥근 사각형 경로, K.draw.shadow(c,x,y,w,h).
 - 효과: K.fx.burst(x,y,색,개수) 파티클, K.fx.sparkle(x,y,색), K.fx.trail(x,y,색), K.fx.pop(x,y,'+10',색) 떠오르는 점수, K.fx.shake(세기), K.fx.flash(색). 흔들림과 번쩍임은 움직임 줄이기 설정이면 자동으로 꺼진다.
-- 소리: K.sfx.coin('글'), jump, hit, power, click, win, lose. 소리마다 화면에 자막이 자동으로 뜬다. 괄호 안에 출력 언어로 짧은 자막을 넣어도 된다.
+- 소리: K.sfx.coin('글'), jump, hit, power, click, win, lose. 소리마다 화면에 자막이 자동으로 뜬다. 괄호 안에 출력 언어로 짧은 자막(이모지 없이)을 넣어도 된다.
 - 도구: K.rand(a,b), K.randi(a,b), K.pick(배열), K.lerp, K.clamp, K.ease, K.hit(a,b) (x,y가 가운데인 {x,y,w,h} 두 개 충돌), K.dist, K.shade(색,밝기).
 
 게임 구조 (이 순서를 지킨다):
@@ -56,7 +56,8 @@ K 사용법 (이것만 쓴다):
 - 위쪽 점수판(위 70px)도 피해서 중요한 것을 그린다.
 - 화면이 비어 보이지 않게 배경 장식(구름, 나무, 별, 건물)과 움직임을 넣는다.
 접근성 규칙:
-- 색만으로 구분하지 않는다. 모양, 이모지, 글자를 같이 쓴다.
+- 이모지(그림 문자)는 화면 글, 점수판, 버튼, 그림 어디에도 절대 쓰지 않는다. 아이콘이 필요하면 K.draw 도구나 도형으로 그린다.
+- 색만으로 구분하지 않는다. 모양과 글자를 같이 쓴다.
 - 글자는 최소 18px. 1초에 3번 넘게 깜빡이는 효과 금지.
 - 빠른 연타나 아주 짧은 타이밍이 필요하면 안 된다.
 - 화면에 보이는 모든 글은 '출력 언어'로 쓴다.`;
@@ -81,10 +82,10 @@ K3 (3D):
 - K3.loop(dt => {...}) 매 프레임. dt는 플레이어 속도 설정이 곱해진 초. 렌더링은 자동.
 
 K (화면):
-- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',icon:'⬆',label:'점프'}]) 기획서 키마다 큰 버튼. label은 출력 언어.
+- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]) 기획서 키마다 큰 버튼. label은 출력 언어.
 - K.down('ArrowLeft') 누르는 동안 true, K.pressed('Space') 눌린 순간 한 번 true. 키: ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
-- K.hud([{icon:'🪙',label:'코인',value:3}]) 값이 바뀔 때만 호출.
-- await K.screen({emoji,title,sub,controls:[['ArrowLeft','설명']],color}) 시작 화면. await K.screen({emoji,title:K.t.lose,score,best:K.best(score),color}) 결과 화면.
+- K.hud([{label:'코인',value:3}]) 값이 바뀔 때만 호출.
+- await K.screen({title,sub,controls:[['ArrowLeft','설명']],color}) 시작 화면. await K.screen({title:K.t.lose,score,best:K.best(score),color}) 결과 화면.
 - K.sfx.coin('자막'), jump, hit, power, win, lose, click. K.fx.pop(x,y,'+1',색). K.lerp, K.clamp, K.rand, K.randi, K.pick.
 
 예시 (이 구조를 따르되 기획서에 맞게 완전히 바꾼다):
@@ -94,11 +95,11 @@ K3.ready.then(async () => {
   K3.follow(hero, { dist: 8, height: 4, look: 8 });
   const LANES = [-3.5, 0, 3.5]; const S = { state: 'menu', lane: 1, score: 0, items: [], t: 0, spawn: 0, vy: 0 };
   const deco = []; for (let i = 0; i < 24; i++) { const t = K3.tree(1.2); K3.add(t, (i % 2 ? 1 : -1) * 10, 0, -i * 12); deco.push(t); }
-  K.buttons([{ key: 'ArrowLeft', label: '왼쪽' }, { key: 'ArrowRight', label: '오른쪽' }, { key: 'Space', icon: '⬆', label: '점프' }]);
-  const hud = () => K.hud([{ icon: '🪙', label: '코인', value: S.score }]);
+  K.buttons([{ key: 'ArrowLeft', label: '왼쪽' }, { key: 'ArrowRight', label: '오른쪽' }, { key: 'Space', label: '점프' }]);
+  const hud = () => K.hud([{ label: '코인', value: S.score }]);
   function reset() { S.items.forEach(o => K3.remove(o.m)); Object.assign(S, { lane: 1, score: 0, items: [], t: 0, spawn: 0, vy: 0 }); hero.position.set(0, 0, 0); hero.play('Running'); hud(); }
-  async function start() { await K.screen({ emoji: '🤖', title: '로봇 대탈출', sub: '코인을 모으고 바위를 피해요', controls: [['ArrowLeft', '차선 바꾸기'], ['Space', '점프']], color: '#ff7a1a' }); reset(); S.state = 'play'; }
-  async function over() { S.state = 'over'; hero.play('Death'); K3.shake(.8); K.sfx.lose(); await K.screen({ emoji: '💥', title: K.t.lose, score: S.score, best: K.best(S.score), color: '#ff7a1a' }); reset(); S.state = 'play'; }
+  async function start() { await K.screen({ title: '로봇 대탈출', sub: '코인을 모으고 바위를 피해요', controls: [['ArrowLeft', '차선 바꾸기'], ['Space', '점프']], color: '#ff7a1a' }); reset(); S.state = 'play'; }
+  async function over() { S.state = 'over'; hero.play('Death'); K3.shake(.8); K.sfx.lose(); await K.screen({ title: K.t.lose, score: S.score, best: K.best(S.score), color: '#ff7a1a' }); reset(); S.state = 'play'; }
   K3.loop(dt => {
     if (S.state !== 'play') return;
     S.t += dt; const speed = Math.min(30, 14 + S.t * .25), dz = speed * dt;
@@ -121,10 +122,11 @@ K3.ready.then(async () => {
 - 배경을 꽉 채운다: 나무, 바위, 구름, 빌딩, 가로등 등을 많이 배치하고 움직인다.
 - 점수를 얻으면 K3.burst + K.fx.pop + K.sfx. 부딪히면 K3.shake 또는 K3.debris + K.sfx.hit.
 - 처음 10초 안에 재미있고 점점 어려워진다. 빠른 연타나 아주 짧은 타이밍은 금지.
-- 색만으로 구분하지 않는다(모양이 다르게). 화면 글은 모두 '출력 언어'.`;
+- 색만으로 구분하지 않는다(모양이 다르게). 화면 글은 모두 '출력 언어'.
+- 이모지(그림 문자)는 화면 글, 점수판, 버튼, 그림 어디에도 절대 쓰지 않는다. 아이콘이 필요하면 K.draw 도구나 도형으로 그린다.`;
 
 const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서와 HTML 게임 코드를 보고 10점 만점으로 채점한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 3D 게임이면 K3.model 진짜 3D 모델을 썼는지, 배경이 꽉 찼는지, K3.ready.then 안에 코드가 있는지, import를 쓰지 않았는지도 본다.
-기준: K.screen으로 시작 화면과 결과 화면을 만들었는가, K.buttons로 기획서의 키마다 버튼을 만들었는가, 주인공과 물건을 K.draw 도구로 예쁘게 그렸는가(맨 사각형이나 맨 원이면 크게 감점), 배경이 꽉 차고 살아 있는가, 점수를 얻을 때 효과와 소리가 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 색만으로 구분하지 않는가, 글자 18px 이상인가, dt로 움직이는가, 버그나 멈출 위험이 없는가, 외부 스크립트나 Phaser를 쓰지 않았는가, 화면 글이 출력 언어인가.
+기준: K.screen으로 시작 화면과 결과 화면을 만들었는가, K.buttons로 기획서의 키마다 버튼을 만들었는가, 주인공과 물건을 K.draw 도구로 예쁘게 그렸는가(맨 사각형이나 맨 원이면 크게 감점), 배경이 꽉 차고 살아 있는가, 점수를 얻을 때 효과와 소리가 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 색만으로 구분하지 않는가, 글자 18px 이상인가, dt로 움직이는가, 버그나 멈출 위험이 없는가, 외부 스크립트나 Phaser를 쓰지 않았는가, 화면 글이 출력 언어인가, 이모지를 하나라도 썼는가(쓰면 크게 감점).
 반드시 아래 JSON만 출력한다:
 {"score":0,"problems":["고칠 점을 구체적으로"]}`;
 

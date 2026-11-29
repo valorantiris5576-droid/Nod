@@ -57,7 +57,7 @@ stage.insertAdjacentHTML('beforeend', `<div id="prog"><div class="bar"><div clas
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
 function resize() { const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
-resize(); addEventListener('resize', resize);
+resize(); addEventListener('resize', resize); if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
 
 const sky = new Sky(); sky.scale.setScalar(4000); scene.add(sky);
 const su = sky.material.uniforms;
@@ -193,7 +193,7 @@ function crash(other) {
 }
 
 function hud() {
-  K.hud([{ icon: '❤️', label: TXT.lives, value: Math.max(0, S.lives) }, { icon: '💥', label: TXT.crash, value: S.crashes }]);
+  K.hud([{ label: TXT.lives, value: Math.max(0, S.lives), color: '#ff5a5a' }, { label: TXT.crash, value: S.crashes, color: '#ffb238' }]);
   [...document.querySelectorAll('#boost i')].forEach((el, i) => el.classList.toggle('on', i < S.boost));
 }
 function reset() {
@@ -204,18 +204,18 @@ function reset() {
 }
 async function start() {
   S.state = 'menu';
-  await K.screen({ emoji: '🏎️', title: CFG.title, sub: CFG.sub, controls: [['ArrowLeft', TXT.cl], ['Space', TXT.cs], ['ArrowDown', TXT.cd]], color: '#ff4d2e' });
+  await K.screen({ title: CFG.title, sub: CFG.sub, controls: [['ArrowLeft', TXT.cl], ['Space', TXT.cs], ['ArrowDown', TXT.cd]], color: '#ff4d2e' });
   reset(); S.state = 'play';
 }
 async function over(win) {
   if (S.state !== 'play') return;
   S.state = 'over'; win ? K.sfx.win() : K.sfx.lose();
   const score = Math.round(S.dist);
-  await K.screen({ emoji: win ? '🏆' : '💥', title: win ? K.t.win : K.t.lose, score: score + ' m', best: K.best(score) + ' m', extra: `<div>${TXT.crash}<b>${S.crashes}</b></div>`, color: '#ff4d2e' });
+  await K.screen({ title: win ? K.t.win : K.t.lose, score: score + ' m', best: K.best(score) + ' m', extra: `<div>${TXT.crash}<b>${S.crashes}</b></div>`, color: '#ff4d2e' });
   reset(); S.state = 'play';
 }
 
-K.buttons([{ key: 'ArrowLeft', label: TXT.l }, { key: 'ArrowRight', label: TXT.r }, { key: 'ArrowDown', icon: '■', label: TXT.brake }, { key: 'Space', icon: '⚡', label: TXT.boost }]);
+K.buttons([{ key: 'ArrowLeft', label: TXT.l }, { key: 'ArrowRight', label: TXT.r }, { key: 'ArrowDown', label: TXT.brake }, { key: 'Space', label: TXT.boost }]);
 
 const clock = new THREE.Clock();
 const camPos = new THREE.Vector3(0, 4.6, 11.5);
