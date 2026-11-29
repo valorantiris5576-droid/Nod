@@ -29,6 +29,7 @@ let games = load('ap-games', []);
 let plays = load('ap-plays', {});
 let covers = load('ap-covers', {});
 let bests = load('ap-best', {});
+let arts = load('ap-art', {});
 let genre = 'all';
 let lang = load('ap-lang', null) || (LANGS.find(([k]) => (navigator.language || 'ko').startsWith(k)) || ['ko'])[0];
 const t = (k, n) => { const v = (T[lang] || T.ko)[k] ?? T.ko[k] ?? k; return typeof v === 'string' && n !== undefined ? v.replace('{n}', n) : v; };
@@ -129,7 +130,62 @@ async function api(task, body) {
   return d;
 }
 
-const BRIDGE = "(function(){var S=__S__;window.ANYPLAY={speed:S.speed||1,reduceMotion:!!S.reduceMotion,lang:S.lang||'ko',best:S.best||{}};function send(m){m.ap=1;try{parent.postMessage(m,'*')}catch(e){}}window.addEventListener('error',function(e){send({type:'error',msg:String(e.message||'error')+(e.lineno?' (line '+e.lineno+')':'')})});window.addEventListener('unhandledrejection',function(e){var r=e.reason;send({type:'error',msg:'Promise: '+String(r&&r.message||r)})});window.alert=function(){};window.confirm=function(){return true};window.prompt=function(){return ''};var KC={ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,' ':32,Enter:13};var CD={ArrowLeft:'ArrowLeft',ArrowUp:'ArrowUp',ArrowRight:'ArrowRight',ArrowDown:'ArrowDown',' ':'Space',Enter:'Enter'};function fire(t,k,rep){var a=document.activeElement;var tg=a&&a!==document.documentElement?a:(document.body||document);tg.dispatchEvent(new KeyboardEvent(t,{key:k,code:CD[k],keyCode:KC[k],which:KC[k],repeat:!!rep,bubbles:true,cancelable:true}))}var held={};function down(k){if(held[k])return;fire('keydown',k);held[k]=setInterval(function(){fire('keydown',k,true)},130)}function up(k){if(!held[k])return;clearInterval(held[k]);delete held[k];fire('keyup',k)}function tap(k){fire('keydown',k);setTimeout(function(){fire('keyup',k)},90)}window.addEventListener('message',function(e){var d=e.data||{};if(!d.ap)return;if(d.type==='down')down(d.key);if(d.type==='up')up(d.key);if(d.type==='tap')tap(d.key);if(d.type==='settings'){window.ANYPLAY.speed=d.speed;window.ANYPLAY.reduceMotion=d.reduceMotion}});window.addEventListener('load',function(){send({type:'ready'});if(!S.autotest)return;var keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '];var n=0;setTimeout(function(){tap(' ');var iv=setInterval(function(){tap(keys[Math.floor(Math.random()*keys.length)]);if(++n>=25){clearInterval(iv);setTimeout(function(){tap(' ');setTimeout(function(){send({type:'done',nodes:document.body?document.body.getElementsByTagName('*').length:0,canvases:document.getElementsByTagName('canvas').length})},400)},300)}},150)},700)})})();";
+function bridgeMain(S) {
+  window.ANYPLAY = { speed: S.speed || 1, reduceMotion: !!S.reduceMotion, lang: S.lang || 'ko', best: S.best || {}, art: S.art || '' };
+  function send(m) { m.ap = 1; try { parent.postMessage(m, '*'); } catch (e) {} }
+  window.addEventListener('error', function (e) { send({ type: 'error', msg: String(e.message || 'error') + (e.lineno ? ' (line ' + e.lineno + ')' : '') }); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; send({ type: 'error', msg: 'Promise: ' + String(r && r.message || r) }); });
+  window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function () { return ''; };
+  var KC = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ' ': 32, Enter: 13 };
+  var CD = { ArrowLeft: 'ArrowLeft', ArrowUp: 'ArrowUp', ArrowRight: 'ArrowRight', ArrowDown: 'ArrowDown', ' ': 'Space', Enter: 'Enter' };
+  function fire(t, k, rep) { var a = document.activeElement; var tg = a && a !== document.documentElement ? a : (document.body || document); tg.dispatchEvent(new KeyboardEvent(t, { key: k, code: CD[k], keyCode: KC[k], which: KC[k], repeat: !!rep, bubbles: true, cancelable: true })); }
+  var held = {};
+  function down(k) { if (held[k]) return; fire('keydown', k); held[k] = setInterval(function () { fire('keydown', k, true); }, 130); }
+  function up(k) { if (!held[k]) return; clearInterval(held[k]); delete held[k]; fire('keyup', k); }
+  function tap(k) { fire('keydown', k); setTimeout(function () { fire('keyup', k); }, 90); }
+  window.addEventListener('message', function (e) { var d = e.data || {}; if (!d.ap) return; if (d.type === 'down') down(d.key); if (d.type === 'up') up(d.key); if (d.type === 'tap') tap(d.key); if (d.type === 'settings') { window.ANYPLAY.speed = d.speed; window.ANYPLAY.reduceMotion = d.reduceMotion; } });
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function txt(el) { return (el && (el.innerText || el.textContent) || '').replace(/\s+/g, ' ').trim(); }
+  function snap() { return [].map.call(document.querySelectorAll('.u-stat b,.u-big,.k-chip,.u-say b,.u-goal,.u-story,.u-seg .on,.u-item.on,.u-btn small'), txt).join(' | ').slice(0, 320); }
+  function small(c) { var o = document.createElement('canvas'), w = 320, h = Math.round(c.height * w / c.width) || 560; o.width = w; o.height = h; o.getContext('2d').drawImage(c, 0, 0, w, h); return o.toDataURL('image/jpeg', .62); }
+  function shot(tag) {
+    try {
+      if (window.K3 && window.K3.renderer) { window.K3.onRender = function (c) { send({ type: 'shot', tag: tag, img: small(c) }); }; return; }
+      var cv = window.K && window.K.canvas;
+      if (cv && cv.style.display !== 'none' && cv.width) send({ type: 'shot', tag: tag, img: small(cv) });
+    } catch (e) {}
+  }
+  async function play() {
+    await wait(S.three ? 4000 : 900);
+    tap(' '); await wait(1200);
+    shot('start');
+    send({ type: 'log', msg: 'Start state: ' + snap() });
+    var ui = document.querySelector('.k-ui');
+    if (ui) {
+      var seen = {}, n = 0;
+      for (var round = 0; round < 2 && n < 18; round++) {
+        var btns = [].filter.call(document.querySelectorAll('.k-ui button,.k-ui [data-act]'), function (b) { return b.offsetParent && !b.disabled; });
+        for (var i = 0; i < btns.length && n < 18; i++) {
+          var b = btns[i], label = txt(b).slice(0, 30);
+          if (!label || seen[label + round] || !document.contains(b)) continue;
+          seen[label + round] = 1; n++;
+          var before = snap(); send({ type: 'log', msg: 'PRESS [' + label + ']' });
+          b.click(); await wait(450);
+          var after = snap(); send({ type: 'log', msg: before === after ? '  -> no visible change' : '  -> now: ' + after });
+        }
+      }
+    } else {
+      var keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '];
+      for (var j = 0; j < 26; j++) { var k = j % 4 === 3 ? ' ' : keys[Math.floor(Math.random() * 4)]; tap(k); await wait(170); }
+      shot('mid'); await wait(300);
+      send({ type: 'log', msg: 'After random play: ' + snap() });
+    }
+    tap(' '); await wait(400);
+    send({ type: 'done', nodes: document.body ? document.body.getElementsByTagName('*').length : 0, canvases: document.getElementsByTagName('canvas').length });
+  }
+  window.addEventListener('load', function () { send({ type: 'ready' }); if (S.autotest) play(); });
+}
+const BRIDGE = '(' + bridgeMain.toString() + ')(__S__);';
 
 const KIT = await fetch('kit.js').then(r => r.ok ? r.text() : '').catch(() => '');
 const KIT3D = await fetch('kit3d.js').then(r => r.ok ? r.text() : '').catch(() => '');
@@ -158,13 +214,15 @@ function runTest(code) {
     const f = document.createElement('iframe');
     f.setAttribute('sandbox', 'allow-scripts');
     f.style.cssText = 'position:fixed;left:-10000px;top:0;width:360px;height:640px;border:0';
-    const errors = [];
+    const errors = [], log = [], shots = [];
     let done = false;
     const onMsg = e => {
       if (e.source !== f.contentWindow) return;
       const d = e.data || {};
       if (!d.ap) return;
       if (d.type === 'error') errors.push(d.msg);
+      if (d.type === 'log' && log.length < 70) log.push(String(d.msg).slice(0, 360));
+      if (d.type === 'shot' && shots.length < 3 && typeof d.img === 'string') shots.push(d.img);
       if (d.type === 'done') finish(d);
     };
     function finish(stats) {
@@ -174,12 +232,12 @@ function runTest(code) {
       f.remove();
       if (!stats) errors.push('The game did not finish loading and responding in time. It may be frozen, have an infinite loop, or a script error');
       else if (stats.nodes < 3 && stats.canvases === 0) errors.push('Nothing was drawn on the screen');
-      resolve([...new Set(errors)].slice(0, 8));
+      const out = [...new Set(errors)].slice(0, 8); out.log = log; out.shots = shots; resolve(out);
     }
     window.addEventListener('message', onMsg);
-    f.srcdoc = inject(code, { autotest: true, speed: 1, reduceMotion: true });
+    f.srcdoc = inject(code, { autotest: true, speed: 1, reduceMotion: true, three: /\bK3\./.test(code) });
     document.body.appendChild(f);
-    setTimeout(() => finish(null), /\bK3\./.test(code) ? 20000 : 9000);
+    setTimeout(() => finish(null), /\bK3\./.test(code) ? 28000 : 22000);
   });
 }
 
@@ -224,9 +282,9 @@ async function buildGame(plan, idea, id) {
     setStep(3, 'on', t('nJudging'));
     let score = null;
     try {
-      const j = await api('judge', { plan, code });
+      const j = await api('judge', { plan, code, log: (errors.log || []).join('\n'), shots: errors.shots || [] });
       score = j.score;
-      if (j.score < 8 && j.problems?.length) {
+      if ((j.score < 8 || j.logic || j.visual) && j.problems?.length) {
         setStep(3, 'on', t('nBelow', j.score));
         const better = (await api('fix', { code, problems: j.problems })).code;
         const check = await runTest(better);
@@ -261,9 +319,37 @@ function finishGame(plan, idea, id, code, score, template, cfg) {
     save('ap-covers', covers);
     games = [g, ...games.filter(x => x.id !== g.id)];
     save('ap-games', games);
+    requestArt(g);
     setStep(4, 'done');
     renderAll();
     return g;
+}
+
+function shrink(src, w, h, q) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); const r = im.width / im.height; const H = h || Math.round(w / r);
+      c.width = w; c.height = H; const s = Math.max(w / im.width, H / im.height); const dw = im.width * s, dh = im.height * s;
+      c.getContext('2d').drawImage(im, (w - dw) / 2, (H - dh) / 2.6, dw, dh);
+      res(c.toDataURL('image/jpeg', q || .8));
+    };
+    im.onerror = rej; im.src = src;
+  });
+}
+const artBusy = {};
+async function requestArt(g) {
+  if (!g || arts[g.id] || artBusy[g.id]) return;
+  artBusy[g.id] = true;
+  try {
+    const plan = g.plan || { title: g.title, oneLine: g.oneLine, engine: g.template ? '3d' : 'ui', goal: g.idea || '' };
+    const { img } = await api('art', { plan });
+    if (!img) return;
+    arts[g.id] = await shrink(img, 540, 960, .8);
+    covers[g.id] = await shrink(img, 360, 360, .8);
+    try { save('ap-art', arts); } catch {}
+    save('ap-covers', covers); renderAll();
+  } catch {} finally { artBusy[g.id] = false; }
 }
 
 function openSheet(html) {
@@ -330,7 +416,8 @@ function openGame(g) {
   save('ap-plays', plays);
   $('#pTitle').textContent = g.title;
   $('#player').classList.remove('hidden');
-  $('#frame').srcdoc = inject(g.code, { speed: profile.speed, reduceMotion: profile.reduceMotion, best: bests[g.id] || {} });
+  $('#frame').srcdoc = inject(g.code, { speed: profile.speed, reduceMotion: profile.reduceMotion, best: bests[g.id] || {}, art: arts[g.id] || '' });
+  if (!arts[g.id]) requestArt(g);
   if (profile.head || profile.mouth || profile.blink) toggleFace(true);
   setTimeout(() => $('#frame').focus(), 300);
 }
@@ -427,8 +514,7 @@ async function doRemix(text) {
     if (!code) throw new Error('empty');
     const ng = { ...g, code, cfg, template: g.template, title: (cfg && cfg.title) || g.title, oneLine: (cfg && cfg.sub) || g.oneLine, remixes: (g.remixes || 0) + 1 };
     games = [ng, ...games.filter(x => x.id !== g.id)];
-    delete covers[g.id];
-    save('ap-games', games); save('ap-covers', covers);
+    save('ap-games', games);
     closeSheet(); toast(t('remixDone'));
     current = null; openGame(ng);
   } catch (e) {
@@ -516,6 +602,7 @@ document.addEventListener('click', async e => {
 window.addEventListener('message', e => {
   const d = e.data || {};
   if (!d.ap || !current || e.source !== $('#frame').contentWindow) return;
+  if (d.type === 'cover' && arts[current.id]) return;
   if (d.type === 'best' && typeof d.id === 'string' && typeof d.v === 'number') { bests[current.id] = { ...(bests[current.id] || {}), [d.id]: d.v }; save('ap-best', bests); return; }
   if (d.type !== 'cover') return;
   if (typeof d.img === 'string' && d.img.startsWith('data:image/jpeg') && d.img.length < 200000) { covers[current.id] = d.img; save('ap-covers', covers); }

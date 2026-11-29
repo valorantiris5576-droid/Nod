@@ -1,3 +1,4 @@
+
 export const LANGS = [['ko', '한국어'], ['en', 'English'], ['es', 'Español'], ['ja', '日本語']];
 export const SPEECH = { ko: 'ko-KR', en: 'en-US', es: 'es-ES', ja: 'ja-JP' };
 
@@ -55,8 +56,8 @@ export const T = {
     camNeed: '내 조작 설정에서 고개나 입 조작을 켜 주세요', camFail: '카메라를 켤 수 없어요: ', camPerm: '권한을 허용해 주세요',
     nameAsk: '이름을 적어 주세요', copied: '링크를 복사했어요', loginSoon: '로그인은 곧 열려요. 지금은 게스트로 모든 기능을 쓸 수 있어요',
     roomSoon: '실시간 방은 곧 열려요. 지금은 친구를 먼저 초대해 두세요',
-    steps: ['기획', '제작', 'AI가 직접 플레이 테스트', '품질 심사', '접근성 적용'],
-    nWriting: 'AI가 코드를 쓰고 있어요', nTesting: '숨겨진 화면에서 버튼을 눌러보는 중', nFound: '오류 {n}개 발견, 고치는 중', nLeft: '작은 오류가 남았지만 계속 진행해요',
+    steps: ['기획', '제작', 'AI가 직접 플레이하고 화면 보기', '품질 심사', '접근성 적용'],
+    nWriting: 'AI가 코드를 쓰고 있어요', nTesting: '숨겨진 화면에서 모든 버튼을 눌러 보고 화면을 찍는 중', nFound: '오류 {n}개 발견, 고치는 중', nLeft: '작은 오류가 남았지만 계속 진행해요',
     nJudging: '플레이스토어 기준으로 채점 중', nBelow: '{n}점, 기준 미달이라 다듬는 중', nScore: '품질 점수 {n}/10', nSkip: '심사를 건너뛰었어요', nCover: '표지 그리는 중', nFail: '실패: ',
     planning: '기획서 쓰는 중', planningD: 'AI가 규칙과 조작을 정리하고 있어요', planFail: '기획을 못 했어요', close: '닫기',
     win: '이기는 방법', rules: '규칙', controls: '조작', myWay: '내 플레이 방법 (터치는 항상 돼요)',
@@ -66,6 +67,8 @@ export const T = {
     sBlink: '두 번 깜빡이면 스페이스', sMirror: '좌우 반대로', sFlip: '위아래 반대로', sMotion: '화면 흔들림·큰 움직임 줄이기',
     sSens: '얼굴 감도', sSpeed: '게임 속도', saveBtn: '저장',
     exT: '이 게임은 이렇게 만들어졌어요', exLoading: 'AI가 코드를 읽고 쉽게 설명하는 중…', exFail: '설명을 못 했어요',
+    remixA: '말로 바꾸기', remixT: '말 한마디로 바꾸기', remixD: '마이크를 누르고 말하거나 적어요. 몇 초면 바뀌어요', remixPh: '예: 밤으로 바꾸고 더 빠르게', remixGo: '바꾸기', remixing: 'AI가 게임을 바꾸는 중…', remixDone: '바뀌었어요', remixFail: '바꾸지 못했어요: ',
+    remixChips: ['밤으로 바꿔줘', '더 빠르게', '눈 오는 곳으로', '말 타고 달리기', '노을 지는 도시로', '차를 파란색으로'],
     langT: '언어 선택', player: '플레이어',
     inviteTitle: '친구 초대하기', inviteD: '보내고 싶은 방법을 골라요', inviteShare: '카톡·앱으로 보내기', inviteSms: '문자로 보내기', inviteCopy: '링크 복사',
     inviteText: 'Nod에서 같이 게임 만들자! 말 한마디로 게임이 만들어지고, 고개로도 할 수 있어'
@@ -96,8 +99,8 @@ export const T = {
     camNeed: 'Turn on head or mouth controls in My controls', camFail: "Can't start the camera: ", camPerm: 'please allow access',
     nameAsk: 'Type your name', copied: 'Link copied', loginSoon: 'Login is coming soon. For now, guests can use every feature',
     roomSoon: 'Live rooms are coming soon. Invite your friends now so they are ready',
-    steps: ['Plan', 'Build', 'AI playtest', 'Quality review', 'Accessibility'],
-    nWriting: 'AI is writing the code', nTesting: 'Pressing buttons on a hidden screen', nFound: 'Found {n} errors, fixing them', nLeft: 'A small error is left, but we keep going',
+    steps: ['Plan', 'Build', 'AI plays and checks the screen', 'Quality review', 'Accessibility'],
+    nWriting: 'AI is writing the code', nTesting: 'Pressing every button on a hidden screen and taking screenshots', nFound: 'Found {n} errors, fixing them', nLeft: 'A small error is left, but we keep going',
     nJudging: 'Scoring it like an app store game', nBelow: '{n} points, below our bar, polishing', nScore: 'Quality score {n}/10', nSkip: 'Skipped the review', nCover: 'Drawing the cover', nFail: 'Failed: ',
     planning: 'Writing the plan', planningD: 'AI is setting the rules and controls', planFail: "Couldn't make a plan", close: 'Close',
     win: 'How to win', rules: 'Rules', controls: 'Controls', myWay: 'How I play (touch always works)',
@@ -107,6 +110,8 @@ export const T = {
     sBlink: 'Double blink = Space', sMirror: 'Flip left and right', sFlip: 'Flip up and down', sMotion: 'Less screen shake and big motion',
     sSens: 'Face sensitivity', sSpeed: 'Game speed', saveBtn: 'Save',
     exT: 'How this game was made', exLoading: 'AI is reading the code and explaining it…', exFail: "Couldn't explain",
+    remixA: 'Change by voice', remixT: 'Change it with one sentence', remixD: 'Tap the mic and talk, or type. It changes in seconds', remixPh: 'e.g. make it night and faster', remixGo: 'Change', remixing: 'AI is changing your game…', remixDone: 'Changed', remixFail: "Couldn't change it: ",
+    remixChips: ['Make it night', 'Faster', 'Snowy place', 'Ride a horse', 'Sunset city', 'Blue car'],
     langT: 'Choose language', player: 'Player',
     inviteTitle: 'Invite friends', inviteD: 'Pick how you want to send it', inviteShare: 'Send with an app', inviteSms: 'Send by text', inviteCopy: 'Copy link',
     inviteText: "Let's make games together on Nod! Say one sentence and it becomes a game, and you can even play with your head"
@@ -137,7 +142,7 @@ export const T = {
     camNeed: 'Activa el control con cabeza o boca en Mis controles', camFail: 'No se puede abrir la cámara: ', camPerm: 'permite el acceso',
     nameAsk: 'Escribe tu nombre', copied: 'Enlace copiado', loginSoon: 'El inicio de sesión llegará pronto. Como invitado puedes usarlo todo',
     roomSoon: 'Las salas en vivo llegan pronto. Invita a tus amigos ya',
-    steps: ['Plan', 'Creación', 'Prueba con IA', 'Revisión de calidad', 'Accesibilidad'],
+    steps: ['Plan', 'Creación', 'La IA juega y mira la pantalla', 'Revisión de calidad', 'Accesibilidad'],
     nWriting: 'La IA está escribiendo el código', nTesting: 'Pulsando botones en una pantalla oculta', nFound: '{n} errores encontrados, arreglando', nLeft: 'Queda un error pequeño, pero seguimos',
     nJudging: 'Puntuando como un juego de tienda', nBelow: '{n} puntos, no llega, puliendo', nScore: 'Calidad {n}/10', nSkip: 'Revisión omitida', nCover: 'Dibujando la portada', nFail: 'Error: ',
     planning: 'Escribiendo el plan', planningD: 'La IA está ordenando reglas y controles', planFail: 'No se pudo hacer el plan', close: 'Cerrar',
@@ -148,6 +153,8 @@ export const T = {
     sBlink: 'Doble parpadeo = Espacio', sMirror: 'Invertir izquierda y derecha', sFlip: 'Invertir arriba y abajo', sMotion: 'Menos sacudidas y movimiento',
     sSens: 'Sensibilidad facial', sSpeed: 'Velocidad del juego', saveBtn: 'Guardar',
     exT: 'Así se hizo este juego', exLoading: 'La IA está leyendo el código…', exFail: 'No se pudo explicar',
+    remixA: 'Cambiar con la voz', remixT: 'Cámbialo con una frase', remixD: 'Toca el micrófono y habla, o escribe. Cambia en segundos', remixPh: 'p. ej. de noche y más rápido', remixGo: 'Cambiar', remixing: 'La IA está cambiando tu juego…', remixDone: 'Listo', remixFail: 'No se pudo cambiar: ',
+    remixChips: ['De noche', 'Más rápido', 'Con nieve', 'Montar a caballo', 'Ciudad al atardecer', 'Coche azul'],
     langT: 'Elegir idioma', player: 'Jugador',
     inviteTitle: 'Invitar amigos', inviteD: 'Elige cómo enviarlo', inviteShare: 'Enviar con una app', inviteSms: 'Enviar por SMS', inviteCopy: 'Copiar enlace',
     inviteText: '¡Hagamos juegos juntos en Nod! Dices una frase y se vuelve un juego, y hasta puedes jugar con la cabeza'
@@ -178,7 +185,7 @@ export const T = {
     camNeed: '操作設定で頭か口の操作をオンにしてください', camFail: 'カメラを使えません: ', camPerm: '許可してください',
     nameAsk: '名前を入力してください', copied: 'リンクをコピーしました', loginSoon: 'ログインはもうすぐ。いまはゲストで全機能が使えます',
     roomSoon: 'リアルタイムのルームはもうすぐ。先に友だちを招待しておこう',
-    steps: ['企画', '制作', 'AIがテストプレイ', '品質審査', 'アクセシビリティ'],
+    steps: ['企画', '制作', 'AIがプレイして画面を確認', '品質審査', 'アクセシビリティ'],
     nWriting: 'AIがコードを書いています', nTesting: '見えない画面でボタンを押しています', nFound: 'エラー{n}個、修正中', nLeft: '小さなエラーが残っていますが続けます',
     nJudging: 'ストアのゲーム基準で採点中', nBelow: '{n}点、基準未満なので仕上げ中', nScore: '品質スコア {n}/10', nSkip: '審査をスキップしました', nCover: '表紙を描いています', nFail: '失敗: ',
     planning: '企画書を作成中', planningD: 'AIがルールと操作をまとめています', planFail: '企画できませんでした', close: '閉じる',
@@ -189,6 +196,8 @@ export const T = {
     sBlink: '2回まばたきでスペース', sMirror: '左右を反対に', sFlip: '上下を反対に', sMotion: '画面のゆれ・大きな動きを減らす',
     sSens: '顔の感度', sSpeed: 'ゲームの速さ', saveBtn: '保存',
     exT: 'このゲームはこう作られました', exLoading: 'AIがコードを読んで説明しています…', exFail: '説明できませんでした',
+    remixA: '声で変える', remixT: 'ひとことで変える', remixD: 'マイクを押して話すか、入力してね。数秒で変わります', remixPh: '例：夜にしてもっと速く', remixGo: '変える', remixing: 'AIがゲームを変えています…', remixDone: '変わりました', remixFail: '変えられませんでした: ',
+    remixChips: ['夜にして', 'もっと速く', '雪の場所へ', '馬に乗って走る', '夕焼けの街', '車を青に'],
     langT: '言語を選ぶ', player: 'プレイヤー',
     inviteTitle: '友だちを招待', inviteD: '送り方を選んでください', inviteShare: 'アプリで送る', inviteSms: 'SMSで送る', inviteCopy: 'リンクをコピー',
     inviteText: 'Nodで一緒にゲームを作ろう！ひとこと話すとゲームになって、頭でも遊べるよ'

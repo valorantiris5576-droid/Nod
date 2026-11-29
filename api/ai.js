@@ -1,6 +1,8 @@
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 let good = null;
+let imageModels = [];
+let goodImg = null;
 const bad = {};
 let found = null;
 const LANG = { ko: '한국어', en: 'English', es: 'Español', ja: '日本語' };
@@ -14,12 +16,23 @@ const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디�
 - 게임의 모든 중요한 행동은 이 키들만으로 가능해야 한다. 마우스 드래그, 텍스트 입력, 빠른 연타가 필요하면 안 된다.
 - 플레이어 프로필에 빠른 반응이 어렵다고 되어 있으면 아주 짧은 타이밍 판정을 피한다.
 - 한 판은 1~5분. 바로 이해되는 승리 조건.
+- 모든 사람이 즐겨야 한다: 고개(방향키)와 입(스페이스)만으로 끝까지 할 수 있고, 소리 없이도, 색을 구분 못 해도 할 수 있어야 한다. 장애를 위한 '쉬운 모드'가 아니라 처음부터 모두에게 똑같이 재밌는 설계를 한다.
+- actions는 버튼/키마다 효과를 정확한 숫자로 쓴다. 이 기획서가 그대로 코드와 테스트 기준이 된다.
+장르별 검증된 재미 공식 (맞는 것을 골라 응용한다):
+- 숨은 물건 찾기(바늘 찾기 등): 화면을 여러 구역으로 나누고 커서를 방향키로 한 칸씩 옮긴다. 스페이스로 파기/살펴보기. 가까울수록 신호(테두리 빛, '뜨거워요/차가워요' 글자, 막대)가 커진다. 헛손질에는 웃긴 물건(동전, 조개, 깡통)이 나와 작은 보상을 준다. 시간 제한 + 단계마다 더 넓은 땅.
+- 경영/타이쿤: 손님 주문 → 준비 → 내기 → 돈 → 업그레이드. 업그레이드가 다음 판을 눈에 띄게 빠르게 만든다. 하루가 끝나면 정산 화면.
+- 주식/투자: 매수는 현금이 줄고 보유가 늘며, 매도는 보유가 줄고 현금이 는다. 손익은 (현재가-평균단가)x수량. 뉴스가 다음 날 가격에 영향을 준다.
+- 육성/키우기: 하루에 행동 몇 번 → 능력치 성장 → 이벤트 → 평가. 선택이 결과를 바꾼다.
+- 퀴즈/추리: 3~4개 선택지, 맞히면 콤보, 틀리면 해설. 점점 어려워짐.
+- 피하기/달리기/슈팅: 3차선 또는 좌우 이동, 패턴이 보이는 장애물, 코인 콤보, 피버.
+- 퍼즐(짝맞추기, 밀기): 커서 이동 + 스페이스 선택, 연쇄 보너스.
+- 리듬/타이밍: 판정 창을 넉넉하게(0.4초 이상) 두고 박자를 화면 빛으로도 보여준다.
 - template: 자동차로 달리는 레이싱이면 race. 캐릭터나 동물이 앞으로 달리며 코인을 모으고 장애물을 피하는 게임이면 run. 그 밖에는 none.
 - look: template이 race나 run일 때 분위기. hero는 run일 때 주인공.
 - engine: 달리기, 피하기, 비행, 레이싱, 스포츠, 모험, 액션처럼 공간에서 움직이는 게임은 3d. 경영, 육성, 키우기, 주식, 타이쿤, 연애, 스토리, 퀴즈, 카드처럼 화면 버튼과 숫자 위주 게임은 ui. 아주 단순한 2D 아케이드만 2d.
 - 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.
 반드시 아래 JSON만 출력한다:
-{"title":"짧은 제목","oneLine":"한 줄 설명","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|ui|2d","template":"race|run|none","look":{"sky":"sunset|day|night","ground":"grass|sand|snow|city","hero":"robot|soldier|horse|car"},"color":"#RRGGBB"}`;
+{"title":"짧은 제목","oneLine":"한 줄 설명","hook":"처음 10초에 빠져드는 순간","loop":"30초마다 반복되는 핵심 재미를 한 문장으로","state":["게임이 기억하는 값과 처음 값, 예: 현금 100000"],"actions":[{"input":"버튼 이름이나 키","effect":"누르면 정확히 무엇이 몇만큼 바뀌는지와 화면 반응"}],"progress":"갈수록 어떻게 어려워지고 무엇이 새로 열리는지","climax":"잊지 못할 마지막 순간","access":"손을 못 쓰거나 잘 못 보거나 못 듣는 사람도 똑같이 즐기는 방법","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|ui|2d","template":"race|run|none","look":{"sky":"sunset|day|night","ground":"grass|sand|snow|city","hero":"robot|soldier|horse|car"},"color":"#RRGGBB"}`;
 
 const BUILD_SYS = `너는 슈퍼셀, 부두 같은 회사의 최고 모바일 게임 개발자야. 기획서를 받아 앱스토어 인기 게임처럼 예쁘고 손맛 좋은 HTML5 게임 하나를 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
@@ -37,7 +50,7 @@ K 사용법 (이것만 쓴다):
 - K.loop(update(dt), draw(c)): dt는 이미 플레이어 속도 설정이 곱해진 초 단위 시간이다. 모든 움직임과 타이머에 dt를 쓴다. draw의 c는 캔버스 2D 컨텍스트.
 - 입력: K.down('ArrowLeft') 누르고 있는 동안 true, K.pressed('Space') 한 번 눌렀을 때 한 번만 true. 키 이름은 ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
 - K.hud([{label:'코인',value:12},{label:'시간',value:'0:30'}]): 위쪽 점수판. 최대 3개, 값이 바뀔 때만 호출한다. 점수판은 위 70px를 차지한다.
-- 배경: K.bg.sky(c,위색,아래색,스크롤), K.bg.space(c,스크롤), K.bg.road(c,차선수,스크롤) → {x,w,lane(n)} 반환, K.bg.room(c,벽색,바닥색), K.bg.city(c,스크롤).
+- 배경: 먼저 K.bg.art(c, 어둡기0~1)를 부르고 true면 그게 AI 일러스트 배경이다(그 위에 물건만 그린다). false일 때만 K.bg.sky(c,위색,아래색,스크롤), K.bg.space(c,스크롤), K.bg.road(c,차선수,스크롤) → {x,w,lane(n)} 반환, K.bg.room(c,벽색,바닥색), K.bg.city(c,스크롤).
 - 그림: K.draw.car(c,x,y,w,h,색,{down:true면 아래를 봄}), K.draw.blob(c,x,y,r,색) 귀여운 적, K.draw.plane(c,x,y,크기,색), K.draw.coin(c,x,y,r), K.draw.gem(c,x,y,크기,색), K.draw.star(c,x,y,r,색), K.draw.heart(c,x,y,크기,색), K.draw.ball(c,x,y,r,색), K.draw.rock(c,x,y,크기,색), K.draw.tree(c,x,y,크기), K.draw.cloud(c,x,y,크기,투명도), K.draw.building(c,x,바닥y,w,h,색), K.draw.bowl(c,x,y,크기,음식색), K.draw.icon(c,x,y,크기,색,'글자') 동그란 아이콘, K.draw.panel(c,x,y,w,h,{top,bottom,r}) 카드, K.draw.bar(c,x,y,w,h,0~1,색) 게이지, K.draw.text(c,글,x,y,{size,color,weight,stroke,align}) (기본은 가운데 정렬. 왼쪽부터 쓰려면 align:'left'를 꼭 넣는다), K.draw.rr(c,x,y,w,h,r) 둥근 사각형 경로, K.draw.shadow(c,x,y,w,h).
 - 효과: K.fx.burst(x,y,색,개수) 파티클, K.fx.sparkle(x,y,색), K.fx.trail(x,y,색), K.fx.pop(x,y,'+10',색) 떠오르는 점수, K.fx.shake(세기), K.fx.flash(색). 흔들림과 번쩍임은 움직임 줄이기 설정이면 자동으로 꺼진다.
 - 소리: K.sfx.coin('글'), jump, hit, power, click, win, lose. 소리마다 화면에 자막이 자동으로 뜬다. 괄호 안에 출력 언어로 짧은 자막(이모지 없이)을 넣어도 된다.
@@ -51,6 +64,13 @@ K 사용법 (이것만 쓴다):
 5. K.loop 안의 update는 state가 'play'일 때만 게임을 진행한다. draw는 항상 배경과 물건을 그린다.
 6. 마지막 줄에 start();
 
+로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
+- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
+- 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
+- 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
+- 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
+- 출력하기 전에 머릿속으로 모든 버튼/키를 한 번씩 눌러 보며 값이 맞게 바뀌는지 확인한다.
+- 화려함보다 정확하게 동작하는 것이 먼저다.
 재미 4원칙 (반드시 지킨다):
 1. 깔끔함: 한 화면에 보이는 정보는 5개 이하. 글자끼리 겹치지 않게 충분한 여백을 둔다. 점수판(위 70px)과 버튼(아래 110px) 영역을 피한다.
 2. 재미: 시작 10초 안에 첫 보상이 나온다. 연속으로 잘하면 콤보 보너스(x2, x3)를 주고 K.fx.pop으로 크게 보여준다. 아슬아슬하게 피하면 보너스.
@@ -87,6 +107,7 @@ K.ui 사용법:
   canvas.u-chart 차트 자리
   u-card u-row 안에 <div class="u-face happy|sad|wow"><i></i></div><div class="u-say"><b>캐릭터 한 줄 대사</b><small>부가 설명</small></div>
   u-story 이야기 상자
+  u-hero: AI가 그린 게임 일러스트가 자동으로 들어가는 큰 배너. 안에 <b>제목</b><small>한 줄</small>. 메인 화면 위쪽에 하나 넣는다.
   u-seg > button(.on) 선택 버튼 묶음
   u-btns > button.u-btn.pri|blue|go|gold 큰 행동 버튼, 안에 <small>부가 글</small>
   값 색: u-up(빨강, 오름), u-down(파랑, 내림), u-good(초록)
@@ -97,6 +118,13 @@ K.ui 사용법:
 - 버튼은 onclick으로 연결한다. 키트가 자동으로 고개 방향키로 버튼 사이를 이동하고 스페이스로 누르게 해 준다. 그러니 모든 행동은 버튼으로 만든다. K.buttons는 쓰지 않는다.
 - K.sfx.coin('체결'), click, hit, power, win, lose(자막은 출력 언어). K.screen({title, sub, color})로 시작/결과 화면. 결과에는 score와 best:K.best(score).
 
+로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
+- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
+- 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
+- 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
+- 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
+- 출력하기 전에 머릿속으로 모든 버튼/키를 한 번씩 눌러 보며 값이 맞게 바뀌는지 확인한다.
+- 화려함보다 정확하게 동작하는 것이 먼저다.
 앱 화면 게임 설계 규칙 (반드시):
 1. 진짜 그 분야 앱처럼 보이게 한다. 주식이면 증권 앱, 가게면 주문 앱, 육성이면 매니지먼트 앱.
 2. 맨 위에 u-top + u-stats로 현재 상태, 그 아래 u-goal로 다음 목표, u-news로 그날의 사건.
@@ -162,6 +190,13 @@ K3.ready.then(async () => {
   start();
 });
 
+로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
+- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
+- 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
+- 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
+- 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
+- 출력하기 전에 머릿속으로 모든 버튼/키를 한 번씩 눌러 보며 값이 맞게 바뀌는지 확인한다.
+- 화려함보다 정확하게 동작하는 것이 먼저다.
 재미 4원칙 (반드시 지킨다):
 1. 깔끔함: 한 화면에 보이는 정보는 5개 이하. 글자끼리 겹치지 않게 충분한 여백을 둔다. 점수판(위 70px)과 버튼(아래 110px) 영역을 피한다.
 2. 재미: 시작 10초 안에 첫 보상이 나온다. 연속으로 잘하면 콤보 보너스(x2, x3)를 주고 K.fx.pop으로 크게 보여준다. 아슬아슬하게 피하면 보너스.
@@ -189,8 +224,13 @@ const REMIX_SYS = `너는 게임 설정 편집기야. 지금 게임 설정 JSON�
 
 const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서와 HTML 게임 코드를 보고 10점 만점으로 채점한다. 앱 화면형(K.ui) 게임이면 진짜 앱처럼 보이는지, coach 안내, 다음 목표, 캐릭터 대사, 잠긴 탭 해제가 있는지 본다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 3D 게임이면 K3.model 진짜 3D 모델을 썼는지, 배경이 꽉 찼는지, K3.ready.then 안에 코드가 있는지, import를 쓰지 않았는지도 본다.
 기준: K.screen으로 시작 화면과 결과 화면을 만들었는가, K.buttons로 기획서의 키마다 버튼을 만들었는가, 주인공과 물건을 K.draw 도구로 예쁘게 그렸는가(맨 사각형이나 맨 원이면 크게 감점), 배경이 꽉 차고 살아 있는가, 점수를 얻을 때 효과와 소리가 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 색만으로 구분하지 않는가, 글자 18px 이상인가, dt로 움직이는가, 버그나 멈출 위험이 없는가, 외부 스크립트나 Phaser를 쓰지 않았는가, 화면 글이 출력 언어인가, 이모지를 하나라도 썼는가(쓰면 크게 감점).
+플레이 기록이 함께 오면 가장 먼저 본다. 기록은 AI 테스터가 실제로 버튼을 눌러 본 결과다.
+- PRESS [버튼] 다음 줄의 변화와 자막이 버튼 이름, 기획서 actions와 맞는지 하나씩 확인한다.
+- 버튼 이름과 다른 메시지, 바뀌어야 할 값이 안 바뀜, 이상한 숫자(음수, NaN, undefined), 아무 반응 없는 버튼, 시작 화면에서 넘어가지 않음은 모두 로직 버그다.
+- 로직 버그가 하나라도 있으면 logic을 true로 하고, problems에 '어떤 버튼을 눌렀을 때 무엇이 잘못됐고 어떻게 바뀌어야 하는지'를 구체적으로 쓴다.
 반드시 아래 JSON만 출력한다:
-{"score":0,"problems":["고칠 점을 구체적으로"]}`;
+{"score":0,"logic":false,"visual":false,"problems":["고칠 점을 구체적으로"]}
+화면 캡처가 오면 진짜 눈으로 보듯 판단한다: 검거나 빈 화면, 화면 밖으로 나간 물건, 너무 작거나 안 보이는 주인공, 글자 겹침, 허전한 배경, 낮은 대비, 촌스러운 색 조합, 맨 도형으로 대충 그린 물건. 하나라도 있으면 visual을 true로 하고 problems에 '화면 어디가 어떻게 이상하고 어떻게 고칠지' 구체적으로 쓴다.`;
 
 const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.`;
 
@@ -216,9 +256,9 @@ async function discover() {
     const r = await fetch(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY } });
     const d = await r.json();
     const ver = n => Number((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]);
-    found = (d.models || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name.replace('models/', ''))
+    const all = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''));
+    imageModels = all.filter(n => /image/.test(n) && /gemini|imagen/.test(n)).sort((x, y) => (/flash/.test(y) - /flash/.test(x)) || ver(y) - ver(x));
+    found = all
       .filter(n => /gemini/.test(n) && /flash|pro/.test(n) && !/image|tts|audio|live|embed|vision|thinking-exp|robotics|computer/.test(n))
       .sort((x, y) => (/flash/.test(y) - /flash/.test(x)) || ver(y) - ver(x));
   } catch { found = []; }
@@ -233,7 +273,7 @@ async function models() {
   return (ok.length ? ok : all).slice(0, 10);
 }
 
-async function call(model, system, user, json, think, ms) {
+async function call(model, system, user, json, think, ms, imgs) {
   const cfg = json ? { responseMimeType: 'application/json', temperature: 0.6 } : { temperature: 0.8, maxOutputTokens: 60000 };
   if (think) cfg.thinkingConfig = { thinkingLevel: 'low' };
   const ctrl = new AbortController();
@@ -245,7 +285,7 @@ async function call(model, system, user, json, think, ms) {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }] }],
+        contents: [{ role: 'user', parts: [{ text: user }, ...(imgs || [])] }],
         generationConfig: cfg
       })
     });
@@ -256,7 +296,8 @@ async function call(model, system, user, json, think, ms) {
   }
 }
 
-async function gemini(system, user, json, lang, check) {
+async function gemini(system, user, json, lang, check, images) {
+  const imgs = (images || []).filter(s => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 3).map(s => ({ inlineData: { mimeType: s.slice(5, s.indexOf(';')), data: s.slice(s.indexOf(',') + 1) } }));
   user = `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`;
   const end = Date.now() + 270000;
   let last = '';
@@ -264,8 +305,8 @@ async function gemini(system, user, json, lang, check) {
     for (let i = 0; i < 2; i++) {
       const left = end - Date.now();
       if (left < 8000) throw new Error(BUSY[lang] || BUSY.ko);
-      let r = await call(model, system, user, json, true, left);
-      if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now());
+      let r = await call(model, system, user, json, true, left, imgs);
+      if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now(), imgs);
       if (r.ok) {
         const d = await r.json();
         const text = (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
@@ -281,6 +322,34 @@ async function gemini(system, user, json, lang, check) {
     }
   }
   throw new Error(/ 5\d\d| 429| 408/.test(last) ? BUSY[lang] || BUSY.ko : last);
+}
+
+const ART_STYLE = {
+  ui: 'a soft painterly mobile game key art, warm cinematic lighting, rich detail, cozy and premium, like a top app store game banner',
+  '3d': 'a vibrant stylized 3D mobile game key art, cinematic depth of field, glossy materials, dramatic sky',
+  '2d': 'a charming hand-painted watercolor mobile game background, gentle textures, layered depth'
+};
+async function art(plan) {
+  if (!imageModels.length) await discover();
+  const style = ART_STYLE[plan?.engine] || ART_STYLE.ui;
+  const prompt = `Vertical 9:16 illustration for a mobile game titled "${plan?.title || ''}". Theme: ${plan?.oneLine || ''}. Setting and mood: ${plan?.goal || ''}. Style: ${style}. Show the place and key objects of the game as an empty scene. Absolutely no text, no letters, no logos, no UI, no watermark, no people, no faces.`;
+  const list = [process.env.GEMINI_IMAGE_MODEL, goodImg, ...imageModels].filter(Boolean);
+  let last = 'no image model';
+  for (const model of [...new Set(list)].slice(0, 4)) {
+    for (const cfg of [{ responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '9:16' } }, { responseModalities: ['TEXT', 'IMAGE'] }]) {
+      const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 90000);
+      try {
+        const r = await fetch(`${BASE}/models/${model}:generateContent`, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: cfg }) });
+        if (!r.ok) { last = `${model} ${r.status}`; if (r.status === 400) continue; break; }
+        const d = await r.json();
+        const p = (d.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data);
+        const inl = p && (p.inlineData || p.inline_data);
+        if (inl?.data) { goodImg = model; return `data:${inl.mimeType || inl.mime_type || 'image/png'};base64,${inl.data}`; }
+        last = `${model} no image`;
+      } catch (e) { last = `${model} ${e.name}`; } finally { clearTimeout(tm); }
+    }
+  }
+  throw new Error('art: ' + last);
 }
 
 const isJson = t => { try { parseJson(t); return true; } catch { return false; } };
@@ -307,7 +376,7 @@ export default async function handler(req, res) {
       const r = await call(m, 'Reply with OK', 'ping', false, false, 20000);
       out.push({ model: m, status: r.status || 200, ms: Date.now() - t0, note: r.ok ? 'OK' : (await r.text()).slice(0, 120) });
     }
-    return res.json({ key: !!process.env.GEMINI_API_KEY, found: (found || []).slice(0, 12), test: out });
+    return res.json({ key: !!process.env.GEMINI_API_KEY, found: (found || []).slice(0, 12), image: imageModels, test: out });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 돼요' });
   try {
@@ -322,7 +391,8 @@ export default async function handler(req, res) {
       return res.json({ code: clean(t) });
     }
     if (task === 'judge') {
-      const t = await gemini(JUDGE_SYS, `기획서:\n${JSON.stringify(plan)}\n\n코드:\n${code}`, true, lang, isJson);
+      const shots = Array.isArray(req.body.shots) ? req.body.shots : [];
+      const t = await gemini(JUDGE_SYS, `기획서:\n${JSON.stringify(plan)}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 캡처: ${shots.length}장 첨부 (AI 테스터가 플레이 중에 찍은 실제 화면, 위쪽 점수판과 아래 버튼은 캡처에 안 보일 수 있음)\n\n코드:\n${code}`, true, lang, isJson, shots);
       return res.json(parseJson(t));
     }
     if (task === 'fix') {
@@ -338,6 +408,9 @@ export default async function handler(req, res) {
     if (task === 'remix') {
       const t = await gemini(REMIX_SYS, `게임 종류: ${req.body.template}\n지금 설정:\n${JSON.stringify(req.body.cfg || {})}\n\n요청: ${idea}`, true, lang, isJson);
       return res.json({ cfg: parseJson(t) });
+    }
+    if (task === 'art') {
+      return res.json({ img: await art(plan) });
     }
     if (task === 'explain') {
       const t = await gemini(EXPLAIN_SYS, code, false, lang);
