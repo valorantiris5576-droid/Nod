@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body><script>
+const STOCKS=[{n:'한빛전자',c:'#4f7cff',p:8300},{n:'나무바이오',c:'#ff5a6e',p:14300},{n:'구름톡',c:'#f5b400',p:3800},{n:'별빛게임즈',c:'#22c55e',p:24900}];
+const S={day:1,cash:100000,hold:[0,0,0,0],avg:[0,0,0,0],sel:0,pct:.1,hist:[],goal:300000,step:0,t:0};
+STOCKS.forEach((s,i)=>{let p=s.p,h=[];for(let k=0;k<18;k++){const o=p;p=Math.max(500,Math.round(p*(1+(Math.random()-.48)*.08)));h.push({o,c:p,h:Math.max(o,p)*(1+Math.random()*.02),l:Math.min(o,p)*(1-Math.random()*.02)})}s.h=h;s.p=p});
+const NEWS=['나무바이오 신약 임상 통과 소문','구름톡 서버 장애로 이용자 불만','별빛게임즈 신작 사전예약 100만','한빛전자 반도체 수출 최대치'];
+K.ui.mount({color:'#ff8a3d',tabs:[{id:'m',label:'시장',icon:'chart',on:true},{id:'h',label:'내 집',icon:'home',lock:true},{id:'s',label:'스토리',icon:'book',lock:true},{id:'r',label:'도감',icon:'trophy',lock:true}],onTab:(id,lock)=>{if(lock)K.sfx.click('잠금: 다음 목표를 달성하면 열려요');else K.ui.tab(id)},
+html:`<div class="u-top"><div class="u-logo">한</div><div class="u-title"><b id="day">DAY 1</b><div class="u-prog"><i id="dp" style="width:10%"></i></div></div><button class="u-pill" id="shop"><span class="u-coin"></span>상점</button></div>
+<div class="u-stats"><div class="u-stat"><small>현금</small><b id="cash">100,000원</b></div><div class="u-stat"><small>총자산</small><b id="tot">100,000원</b></div><div class="u-stat"><small>오늘</small><b id="today" class="u-up">+0.00%</b></div></div>
+<div class="u-goal"><span class="u-grow">다음 집까지 <b id="goalv">300,000원</b></span><div class="u-prog"><i id="gp" style="width:33%"></i></div></div>
+<div class="u-tabs-h" id="list"></div>
+<div class="u-card"><div class="u-row u-between"><div><h3 id="nm">한빛전자</h3><div class="u-sub" id="now">지금 · 8,300원</div></div><div style="text-align:right"><div class="u-big" id="px">8,300</div><b id="chg" class="u-up">+0.00%</b></div></div>
+<div class="u-news"><span class="u-tag">속보</span><span id="news">${NEWS[0]}</span></div><canvas class="u-chart" id="chart"></canvas></div>
+<div class="u-card u-row"><div class="u-face happy" id="face"><i></i></div><div class="u-say"><b id="line">오늘도 차트를 본다.</b><small id="sub2">한빛전자 · 보유 0주</small></div></div>
+<div class="u-card"><div class="u-row u-between"><b>주문</b><span class="u-dim" id="own">0주</span></div><div class="u-seg" id="seg"><button data-p=".1" class="on">10%</button><button data-p=".25">25%</button><button data-p=".5">50%</button><button data-p="1">전부</button></div>
+<div class="u-btns"><button class="u-btn pri" id="buy">사기<small id="bq">1주</small></button><button class="u-btn blue" id="sell">팔기<small id="sq">0주</small></button></div><div class="u-btns"><button class="u-btn gold" id="next">다음 날로<small>장 마감</small></button></div></div>`});
+const fmt=n=>Math.round(n).toLocaleString()+'원';
+function total(){return S.cash+STOCKS.reduce((a,s,i)=>a+s.p*S.hold[i],0)}
+function render(){const s=STOCKS[S.sel],last=s.h[s.h.length-1],prev=s.h[s.h.length-2]||last,ch=(last.c-prev.c)/prev.c*100;
+K.ui.html('#list',STOCKS.map((x,i)=>{const a=x.h[x.h.length-1],b=x.h[x.h.length-2],c=(a.c-b.c)/b.c*100;return `<button class="u-item ${i===S.sel?'on':''}" data-i="${i}"><span class="u-ico" style="background:${x.c}">${x.n[0]}</span><span><b>${x.n}</b><br><small class="${c>=0?'u-up':'u-down'}">${x.p.toLocaleString()} ${c>=0?'+':''}${c.toFixed(2)}%</small></span></button>`}).join(''));
+K.ui.root().querySelectorAll('#list .u-item').forEach(b=>b.onclick=()=>{S.sel=+b.dataset.i;render()});
+K.ui.text('#nm',s.n);K.ui.text('#now','지금 · '+fmt(s.p));K.ui.count('#px',s.p);const ce=K.ui.text('#chg',(ch>=0?'+':'')+ch.toFixed(2)+'%');ce.className=ch>=0?'u-up':'u-down';
+K.ui.chart('#chart',s.h,{type:'candle',avg:true,line:S.avg[S.sel]||null});
+K.ui.count('#cash',S.cash,{suf:'원'});K.ui.count('#tot',total(),{suf:'원'});
+const q=Math.floor(S.cash*S.pct/s.p);K.ui.text('#bq',q+'주');K.ui.text('#sq',S.hold[S.sel]+'주');K.ui.text('#own',S.hold[S.sel]+'주');K.ui.text('#sub2',s.n+' · 보유 '+S.hold[S.sel]+'주');
+K.ui.root().querySelector('#gp').style.width=Math.min(100,total()/S.goal*100)+'%';}
+K.ui.root().querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{K.ui.root().querySelectorAll('#seg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.pct=+b.dataset.p;render();if(S.step===0){S.step=1;K.ui.coach('#buy','② 빨간 사기를 눌러 보세요')}});
+K.ui.root().querySelector('#buy').onclick=()=>{const s=STOCKS[S.sel],q=Math.max(1,Math.floor(S.cash*S.pct/s.p));if(q*s.p>S.cash){K.sfx.hit('돈이 부족해요');return}S.avg[S.sel]=(S.avg[S.sel]*S.hold[S.sel]+s.p*q)/(S.hold[S.sel]+q);S.hold[S.sel]+=q;S.cash-=q*s.p;K.sfx.coin('체결');K.ui.face('#face','wow');K.ui.say('#line','샀다. 이제 기도만 남았다.');render();if(S.step===1){S.step=2;K.ui.coach('#next','③ 다음 날로 넘겨 결과를 보세요')}};
+K.ui.root().querySelector('#sell').onclick=()=>{const s=STOCKS[S.sel],q=S.hold[S.sel];if(!q)return;const gain=(s.p-S.avg[S.sel])*q;S.cash+=q*s.p;S.hold[S.sel]=0;S.avg[S.sel]=0;K.sfx.coin(gain>=0?'익절':'손절');K.ui.face('#face',gain>=0?'happy':'sad');K.ui.say('#line',gain>=0?'이게 바로 실력이지.':'괜찮아, 수업료야.');render()};
+K.ui.root().querySelector('#next').onclick=async()=>{S.day++;STOCKS.forEach(s=>{const o=s.p;s.p=Math.max(500,Math.round(o*(1+(Math.random()-.47)*.12)));s.h.push({o,c:s.p,h:Math.max(o,s.p)*1.02,l:Math.min(o,s.p)*.98});if(s.h.length>22)s.h.shift()});K.ui.text('#day','DAY '+S.day);K.ui.root().querySelector('#dp').style.width=(S.day/30*100)+'%';K.ui.text('#news',NEWS[S.day%NEWS.length]);K.sfx.click('장 마감');K.ui.coach(null);render();
+const tv=total();if(tv>=S.goal){const lv=S.lv=(S.lv||0)+1;K.ui.unlock(['h','s','r'][lv-1]||'r');K.sfx.win(['내 집 탭이 열렸어요','스토리 탭이 열렸어요','도감 탭이 열렸어요'][lv-1]||'목표 달성');K.ui.face('#face','wow');K.ui.say('#line','목표 달성! 다음은 '+fmt(S.goal*2)+'.');S.goal*=2;K.ui.text('#goalv',fmt(S.goal))}
+const pr=S.prevTot||100000,ch=(tv-pr)/pr*100;S.prevTot=tv;const te=K.ui.text('#today',(ch>=0?'+':'')+ch.toFixed(2)+'%');te.className=ch>=0?'u-up':'u-down';
+if(S.day>30){const sc=Math.round(tv);await K.screen({title:'30일 끝',sub:'최종 자산 '+fmt(sc),score:sc,best:K.best(sc),color:'#ff8a3d'});Object.assign(S,{day:1,cash:100000,hold:[0,0,0,0],avg:[0,0,0,0],goal:300000,lv:0,prevTot:100000});K.ui.text('#day','DAY 1');K.ui.text('#goalv',fmt(S.goal));render()}};
+render();K.ui.coach('#seg button','① 10% 버튼을 누르고 ② 빨간 사기를 눌러 보세요');
+</script></body>
+</html>

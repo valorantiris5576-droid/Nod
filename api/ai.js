@@ -14,10 +14,12 @@ const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디�
 - 게임의 모든 중요한 행동은 이 키들만으로 가능해야 한다. 마우스 드래그, 텍스트 입력, 빠른 연타가 필요하면 안 된다.
 - 플레이어 프로필에 빠른 반응이 어렵다고 되어 있으면 아주 짧은 타이밍 판정을 피한다.
 - 한 판은 1~5분. 바로 이해되는 승리 조건.
-- engine: 달리기, 피하기, 비행, 레이싱, 스포츠, 모험, 액션처럼 공간에서 움직이는 게임은 3d. 카드, 퍼즐, 글 위주 경영 시뮬, 퀴즈처럼 화면 버튼 위주 게임은 2d. 애매하면 3d.
+- template: 자동차로 달리는 레이싱이면 race. 캐릭터나 동물이 앞으로 달리며 코인을 모으고 장애물을 피하는 게임이면 run. 그 밖에는 none.
+- look: template이 race나 run일 때 분위기. hero는 run일 때 주인공.
+- engine: 달리기, 피하기, 비행, 레이싱, 스포츠, 모험, 액션처럼 공간에서 움직이는 게임은 3d. 경영, 육성, 키우기, 주식, 타이쿤, 연애, 스토리, 퀴즈, 카드처럼 화면 버튼과 숫자 위주 게임은 ui. 아주 단순한 2D 아케이드만 2d.
 - 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.
 반드시 아래 JSON만 출력한다:
-{"title":"짧은 제목","oneLine":"한 줄 설명","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|2d","color":"#RRGGBB"}`;
+{"title":"짧은 제목","oneLine":"한 줄 설명","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|ui|2d","template":"race|run|none","look":{"sky":"sunset|day|night","ground":"grass|sand|snow|city","hero":"robot|soldier|horse|car"},"color":"#RRGGBB"}`;
 
 const BUILD_SYS = `너는 슈퍼셀, 부두 같은 회사의 최고 모바일 게임 개발자야. 기획서를 받아 앱스토어 인기 게임처럼 예쁘고 손맛 좋은 HTML5 게임 하나를 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
@@ -67,6 +69,43 @@ K 사용법 (이것만 쓴다):
 - 글자는 최소 18px. 1초에 3번 넘게 깜빡이는 효과 금지.
 - 빠른 연타나 아주 짧은 타이밍이 필요하면 안 된다.
 - 화면에 보이는 모든 글은 '출력 언어'로 쓴다.`;
+
+const BUILD_UI_SYS = `너는 토스, 카카오 같은 회사의 최고 모바일 앱 디자이너 겸 게임 개발자야. 기획서를 받아 진짜 앱처럼 생긴 고퀄 "앱 화면형 게임" 하나를 HTML로 만든다.
+출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
+화면에는 이미 window.K 키트와 K.ui 앱 화면 키트가 있다. 반드시 이걸로 만든다. script src, import, 외부 파일, fetch, localStorage 금지. 이모지 금지. 사람 얼굴 그림 금지(대신 u-face 표정 아이콘).
+
+K.ui 사용법:
+- K.ui.mount({color:'#강조색', tabs:[{id,label,icon:'chart'|'home'|'book'|'chat'|'trophy'|'shop'|'star'|'user',on:true,lock:true}], onTab:(id,locked)=>{}, html:'화면 HTML'}) 를 맨 처음 한 번 부른다. tabs는 3~4개, 첫 탭 빼고는 lock:true로 시작해서 진행하면 K.ui.unlock(id)로 연다.
+- 화면 HTML에 쓰는 클래스 (이것만으로 고급스럽게 꾸며진다):
+  u-top(맨 위 줄) 안에 u-logo(제목 첫 글자), u-title(<b>DAY 1</b> + u-prog 진행바), u-pill(상점 등 작은 버튼, <span class="u-coin"></span> 가능)
+  u-stats > u-stat(<small>이름</small><b>값</b>) 2~3개
+  u-goal: "다음 목표까지 얼마" 줄 + u-prog. 항상 다음 목표를 보여준다.
+  u-tabs-h > button.u-item(.on) 가로로 넘기는 선택 목록. 안에 <span class="u-ico" style="background:색">글자</span>
+  u-list > button.u-item 세로 목록
+  u-card 카드, 안에 h3, u-sub, u-big(큰 숫자), u-row, u-between, u-grow, u-tag, u-dim
+  u-news > <span class="u-tag">속보</span><span>소식</span> 이벤트 줄
+  canvas.u-chart 차트 자리
+  u-card u-row 안에 <div class="u-face happy|sad|wow"><i></i></div><div class="u-say"><b>캐릭터 한 줄 대사</b><small>부가 설명</small></div>
+  u-story 이야기 상자
+  u-seg > button(.on) 선택 버튼 묶음
+  u-btns > button.u-btn.pri|blue|go|gold 큰 행동 버튼, 안에 <small>부가 글</small>
+  값 색: u-up(빨강, 오름), u-down(파랑, 내림), u-good(초록)
+  진행바: <div class="u-prog"><i style="width:30%"></i></div>
+- K.ui.html(선택자, html), K.ui.text(선택자, 글), K.ui.count(선택자, 숫자, {suf:'원'}) 숫자가 굴러가며 바뀜, K.ui.chart(선택자, 데이터, {type:'candle'|'line', avg:true, line:기준값}) 캔들은 [{o,h,l,c}], 라인은 숫자 배열.
+- K.ui.coach(선택자, '① 이걸 누르고 ② 저걸 눌러 보세요') 손가락 대신 노란 안내 상자 + 해당 버튼 강조. 다음 단계마다 바꿔 주고 끝나면 K.ui.coach(null).
+- K.ui.face(선택자,'happy'|'sad'|'wow'), K.ui.say(선택자, 대사) 타자 치듯 나오는 대사, K.ui.root() 화면 요소, K.ui.tab(id), K.ui.unlock(id).
+- 버튼은 onclick으로 연결한다. 키트가 자동으로 고개 방향키로 버튼 사이를 이동하고 스페이스로 누르게 해 준다. 그러니 모든 행동은 버튼으로 만든다. K.buttons는 쓰지 않는다.
+- K.sfx.coin('체결'), click, hit, power, win, lose(자막은 출력 언어). K.screen({title, sub, color})로 시작/결과 화면. 결과에는 score와 best:K.best(score).
+
+앱 화면 게임 설계 규칙 (반드시):
+1. 진짜 그 분야 앱처럼 보이게 한다. 주식이면 증권 앱, 가게면 주문 앱, 육성이면 매니지먼트 앱.
+2. 맨 위에 u-top + u-stats로 현재 상태, 그 아래 u-goal로 다음 목표, u-news로 그날의 사건.
+3. 첫 30초는 K.ui.coach로 한 단계씩 안내한다.
+4. 캐릭터 대사(u-face + u-say)가 행동마다 재치 있게 반응한다. 짧고 웃기게.
+5. 하루/턴이 지나면 숫자가 K.ui.count로 굴러가고 결과가 바로 느껴진다. 운과 선택이 섞여 매번 다르다.
+6. 목표를 넘기면 잠긴 탭이 열리고(K.ui.unlock) 새 기능이 생긴다. 잠긴 탭을 누르면 언제 열리는지 K.sfx.click 자막으로 알려 준다.
+7. 30일이나 10라운드 같은 끝이 있고, 끝나면 결과 화면과 등급.
+8. 한 화면에 정보가 넘치지 않게, 카드 단위로 정리한다. 화면 글은 모두 '출력 언어'.`;
 
 const BUILD3D_SYS = `너는 최고의 모바일 3D 게임 개발자야. 기획서를 받아 앱스토어 인기 3D 게임처럼 멋진 HTML5 3D 게임 하나를 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
@@ -136,7 +175,19 @@ K3.ready.then(async () => {
 - 색만으로 구분하지 않는다(모양이 다르게). 화면 글은 모두 '출력 언어'.
 - 이모지(그림 문자)는 화면 글, 점수판, 버튼, 그림 어디에도 절대 쓰지 않는다. 아이콘이 필요하면 K.draw 도구나 도형으로 그린다.`;
 
-const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서와 HTML 게임 코드를 보고 10점 만점으로 채점한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 3D 게임이면 K3.model 진짜 3D 모델을 썼는지, 배경이 꽉 찼는지, K3.ready.then 안에 코드가 있는지, import를 쓰지 않았는지도 본다.
+const REMIX_SYS = `너는 게임 설정 편집기야. 지금 게임 설정 JSON과 사용자의 요청을 받아, 요청대로 바꾼 새 설정 JSON 하나만 출력한다.
+바꿀 수 있는 키와 값:
+- title: 게임 제목 (출력 언어, 짧게), sub: 한 줄 설명 (출력 언어)
+- sky: 'sunset' | 'day' | 'night'
+- ground: 'grass' | 'sand' | 'snow' | 'city' (run 게임만)
+- hero: 'robot' | 'soldier' | 'horse' | 'car' (사람이나 동물이 달리게 해 달라고 하면 race 게임이어도 hero를 넣는다. 그러면 달리기 게임으로 바뀐다)
+- speed: 0.6 ~ 1.6 (run 게임만, 1이 보통)
+- color: 강조색 '#RRGGBB', carColor: 차 색 '#RRGGBB' (race 게임만), coinColor: 코인 색, wall: 장애물 색
+- traffic: 0.5 ~ 2 (race 게임만, 차 많기), top: 150 ~ 320 (race 게임만, 최고 속도), goal: 1000 ~ 8000 (race 게임만, 목표 거리 m), lives: 1 ~ 5 (race 게임만)
+요청과 관계없는 값은 그대로 둔다. 요청이 제목이나 분위기를 바꾸면 title과 sub도 어울리게 바꾼다.
+반드시 JSON만 출력한다.`;
+
+const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서와 HTML 게임 코드를 보고 10점 만점으로 채점한다. 앱 화면형(K.ui) 게임이면 진짜 앱처럼 보이는지, coach 안내, 다음 목표, 캐릭터 대사, 잠긴 탭 해제가 있는지 본다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 3D 게임이면 K3.model 진짜 3D 모델을 썼는지, 배경이 꽉 찼는지, K3.ready.then 안에 코드가 있는지, import를 쓰지 않았는지도 본다.
 기준: K.screen으로 시작 화면과 결과 화면을 만들었는가, K.buttons로 기획서의 키마다 버튼을 만들었는가, 주인공과 물건을 K.draw 도구로 예쁘게 그렸는가(맨 사각형이나 맨 원이면 크게 감점), 배경이 꽉 차고 살아 있는가, 점수를 얻을 때 효과와 소리가 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 색만으로 구분하지 않는가, 글자 18px 이상인가, dt로 움직이는가, 버그나 멈출 위험이 없는가, 외부 스크립트나 Phaser를 쓰지 않았는가, 화면 글이 출력 언어인가, 이모지를 하나라도 썼는가(쓰면 크게 감점).
 반드시 아래 JSON만 출력한다:
 {"score":0,"problems":["고칠 점을 구체적으로"]}`;
@@ -267,7 +318,7 @@ export default async function handler(req, res) {
       return res.json({ plan: parseJson(t) });
     }
     if (task === 'build') {
-      const t = await gemini(plan?.engine === '2d' ? BUILD_SYS : BUILD3D_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, false, lang, isHtml);
+      const t = await gemini(plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, false, lang, isHtml);
       return res.json({ code: clean(t) });
     }
     if (task === 'judge') {
@@ -283,6 +334,10 @@ export default async function handler(req, res) {
       const m = t.match(/<svg[\s\S]*<\/svg>/i);
       const svg = m && !/<script|on\w+\s*=|href\s*=\s*["']?(?!#)/i.test(m[0]) ? m[0] : '';
       return res.json({ svg });
+    }
+    if (task === 'remix') {
+      const t = await gemini(REMIX_SYS, `게임 종류: ${req.body.template}\n지금 설정:\n${JSON.stringify(req.body.cfg || {})}\n\n요청: ${idea}`, true, lang, isJson);
+      return res.json({ cfg: parseJson(t) });
     }
     if (task === 'explain') {
       const t = await gemini(EXPLAIN_SYS, code, false, lang);
