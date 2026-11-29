@@ -144,3 +144,8 @@ p { margin: 0; }
 
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(20px); background: #F1EFE8; color: #141414; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; opacity: 0; pointer-events: none; transition: .2s; z-index: 40; max-width: 90%; text-align: center; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.art .cnt { z-index: 1; }
+.empty { flex: 1 0 100%; background: #1F1F1D; border: 1px dashed #444441; border-radius: 12px; padding: 16px; }
+.empty .t { font-size: 15px; }
+.empty .b { margin-top: 10px; }

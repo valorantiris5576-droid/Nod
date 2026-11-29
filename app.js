@@ -9,12 +9,11 @@ const PALETTE = [['#3C3489', '#CECBF6'], ['#085041', '#9FE1CB'], ['#712B13', '#F
 const GENRE_ICON = { 키우기: 'mic', 퍼즐: 'game', 레이싱: 'car', 시뮬: 'chart', 액션: 'bomb', 기타: 'game' };
 
 const SEEDS = [
-  { id: 'seed-idol', title: '거리에서 무대까지', oneLine: '연습생 7명, 데뷔까지 100일', genre: '키우기', plays: '12.4만', pal: 0, icon: 'mic', tags: ['머리', '터치', '음성'], idea: '아이돌 연습생 7명을 100일 동안 키워서 데뷔시키는 육성 게임. 매일 훈련 종류를 고르면 능력치와 팬 수가 오르고, 100일째 데뷔 무대 점수가 나온다' },
-  { id: 'seed-stock', title: '한강 가거나 한강 뷰', oneLine: '100만 원으로 시작하는 주식', genre: '시뮬', plays: '8.1만', pal: 1, icon: 'chart', tags: ['터치', '음성'], idea: '100만 원으로 가상 주식 3종목을 30일 동안 사고팔아 수익을 내는 게임. 하루가 지날 때마다 뉴스가 뜨고 가격이 변한다' },
-  { id: 'seed-tteok', title: '떡볶이 장인', oneLine: '주문 밀리기 전에 맵기 맞추기', genre: '시뮬', plays: '5.6만', pal: 2, icon: 'pot', tags: ['머리', '터치'], idea: '떡볶이 가게에서 손님 주문의 맵기 단계와 토핑을 골라 맞춰 내는 타이쿤 게임. 손님마다 성격이 다르다' },
-  { id: 'seed-race', title: '한 고개 레이싱', oneLine: '고개 기울여 커브 돌기', genre: '레이싱', plays: '61.0만', pal: 3, icon: 'car', tags: ['머리', '터치', '같이'], idea: '3차선 도로에서 좌우로 차선을 바꿔 장애물을 피하고 코인을 먹는 레이싱 게임. 갈수록 빨라진다' }
+  { id: 'seed-idol', title: '거리에서 무대까지', oneLine: '연습생 7명, 데뷔까지 100일', genre: '키우기', pal: 0, icon: 'mic', tags: ['머리', '터치', '음성'], idea: '아이돌 연습생 7명을 100일 동안 키워서 데뷔시키는 육성 게임. 매일 훈련 종류를 고르면 능력치와 팬 수가 오르고, 100일째 데뷔 무대 점수가 나온다' },
+  { id: 'seed-stock', title: '한강 가거나 한강 뷰', oneLine: '100만 원으로 시작하는 주식', genre: '시뮬', pal: 1, icon: 'chart', tags: ['터치', '음성'], idea: '100만 원으로 가상 주식 3종목을 30일 동안 사고팔아 수익을 내는 게임. 하루가 지날 때마다 뉴스가 뜨고 가격이 변한다' },
+  { id: 'seed-tteok', title: '떡볶이 장인', oneLine: '주문 밀리기 전에 맵기 맞추기', genre: '시뮬', pal: 2, icon: 'pot', tags: ['머리', '터치'], idea: '떡볶이 가게에서 손님 주문의 맵기 단계와 토핑을 골라 맞춰 내는 타이쿤 게임. 손님마다 성격이 다르다' },
+  { id: 'seed-race', title: '한 고개 레이싱', oneLine: '고개 기울여 커브 돌기', genre: '레이싱', pal: 3, icon: 'car', tags: ['머리', '터치', '같이'], idea: '3차선 도로에서 좌우로 차선을 바꿔 장애물을 피하고 코인을 먹는 레이싱 게임. 갈수록 빨라진다' }
 ];
-const SUGGEST = ['떡볶이 가게 운영하기', '친구랑 좀비 피하기', '고개로 하는 낚시', '2루수 키우기', '우주 탐사선 키우기'];
 const GENRES = ['추천', '키우기', '퍼즐', '레이싱', '시뮬'];
 
 const DEFAULT_PROFILE = { name: '플레이어', head: true, mouth: true, blink: false, mirror: false, flipV: false, sens: 1, speed: 1, reduceMotion: false };
@@ -22,6 +21,8 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast('저장 공간이 꽉 찼어요'); } };
 let profile = { ...DEFAULT_PROFILE, ...load('ap-profile', {}) };
 let games = load('ap-games', []);
+let plays = load('ap-plays', {});
+let covers = load('ap-covers', {});
 let genre = '추천';
 let current = null;
 
@@ -46,14 +47,17 @@ function profileWords(p = profile) {
 
 function allGames() {
   const mine = games.filter(g => !g.id.startsWith('seed-'));
-  const seeds = SEEDS.map(s => ({ ...s, ...(games.find(g => g.id === s.id) || {}), plays: s.plays, seed: true }));
-  return [...mine.map(g => ({ ...g, mine: true })), ...seeds];
+  const seeds = SEEDS.map(s => ({ ...s, ...(games.find(g => g.id === s.id) || {}), seed: true }));
+  return [...mine.map(g => ({ ...g, mine: true })), ...seeds].map(g => ({ ...g, plays: plays[g.id] || 0, cover: covers[g.id] || g.cover }));
 }
+
+function fmt(n) { n = n || 0; return n >= 10000 ? (n / 10000).toFixed(1) + '만' : String(n); }
 
 function cardArt(g, mini) {
   const [bg, ink] = PALETTE[g.pal ?? 0];
-  const count = g.mine && !g.seed ? `<span class="cnt new">N</span>` : `<span class="cnt">${icon('eye')}${esc(g.plays || 0)}</span>`;
-  return `<div class="art" style="background:${bg};color:${ink}">${mini ? '' : count}${icon(g.icon || 'game')}</div>`;
+  const count = `<span class="cnt">${icon('eye')}${fmt(g.plays)}</span>`;
+  const pic = g.cover ? `<img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(g.cover)}">` : icon(g.icon || 'game');
+  return `<div class="art" style="background:${bg};color:${ink}">${mini ? '' : count}${pic}</div>`;
 }
 
 function renderHome() {
@@ -66,10 +70,13 @@ function renderHome() {
 
 function renderFind() {
   const all = allGames();
-  const fit = all.filter(g => (g.tags || []).includes(profile.head ? '머리' : '터치'));
+  const played = all.some(g => g.plays > 0);
+  const mine = profile.head || profile.mouth || profile.blink ? '머리' : '터치';
+  const fit = all.filter(g => (g.tags || []).includes(mine)).sort((a, b) => a.plays - b.plays);
   const mini = g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`;
-  $('#fitRow').innerHTML = fit.slice(0, 6).map(mini).join('');
-  $('#likeRow').innerHTML = all.filter(g => !fit.slice(0, 3).includes(g)).slice(0, 6).map(mini).join('') || all.slice(0, 3).map(mini).join('');
+  $('#fitRow').innerHTML = played ? fit.slice(0, 6).map(mini).join('')
+    : `<div class="empty"><p class="t">아직 당신을 잘 몰라요 👀</p><p class="d">한 판만 해 주면, 당신 손과 얼굴에 딱 맞는 게임을 골라 올게요</p><button class="b bo" data-t="home">한 판 하러 가기</button></div>`;
+  $('#likeRow').innerHTML = `<div class="empty"><p class="t">취향 친구를 찾는 중…</p><p class="d">지금은 당신이 1호 플레이어예요. 사람들이 모이면 여기가 채워져요</p></div>`;
 }
 
 function renderMake() {
@@ -77,7 +84,6 @@ function renderMake() {
   $('#myCount').textContent = mine.length ? `${mine.length}개` : '';
   $('#myRow').innerHTML = mine.map(g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`).join('') +
     `<button class="mini add" id="focusIdea"><div class="art">${icon('plus')}</div><p class="t">새 게임</p></button>`;
-  $('#sugs').innerHTML = SUGGEST.map(s => `<button class="sug">${s}</button>`).join('');
 }
 
 function renderMe() {
@@ -184,7 +190,8 @@ async function buildGame(plan, idea, id) {
       setStep(3, 'fail', '심사를 건너뛰었어요');
     }
 
-    setStep(4, 'on');
+    setStep(4, 'on', '표지 그리는 중');
+    try { const c = await api('cover', { plan }); if (c.svg) { covers[id || '_new'] = c.svg; } } catch {}
     const g = {
       id: id || 'g-' + Date.now().toString(36),
       title: plan.title, oneLine: plan.oneLine, genre: plan.genre || '기타',
@@ -192,6 +199,8 @@ async function buildGame(plan, idea, id) {
       tags: ['머리', '터치'], plays: 0, plan, idea, code, score, createdAt: Date.now()
     };
     if (id) Object.assign(g, SEEDS.find(s => s.id === id) || {}, { plan, code, score });
+    if (covers._new) { covers[g.id] = covers._new; delete covers._new; }
+    save('ap-covers', covers);
     games = [g, ...games.filter(x => x.id !== g.id)];
     save('ap-games', games);
     setStep(4, 'done');
@@ -266,11 +275,8 @@ async function toggleFace(force) {
 function openGame(g) {
   if (!g?.code) return;
   current = g;
-  if (!g.id.startsWith('seed-')) {
-    g.plays = (typeof g.plays === 'number' ? g.plays : 0) + 1;
-    games = games.map(x => x.id === g.id ? { ...x, plays: g.plays } : x);
-    save('ap-games', games);
-  }
+  plays[g.id] = (plays[g.id] || 0) + 1;
+  save('ap-plays', plays);
   $('#pTitle').textContent = g.title;
   $('#frame').srcdoc = inject(g.code, { speed: profile.speed, reduceMotion: profile.reduceMotion });
   $('#player').classList.remove('hidden');
@@ -319,10 +325,15 @@ function openSettings() {
 }
 
 let rec = null;
-function toggleMic() {
+let micOk = false;
+async function toggleMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast('이 브라우저는 음성 인식이 안 돼요. 크롬에서 써 주세요'); return; }
   if (rec) { rec.stop(); return; }
+  if (!micOk) {
+    try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(x => x.stop()); micOk = true; }
+    catch { toast('마이크 권한을 허용해 주세요. 주소창 왼쪽 자물쇠를 눌러요'); return; }
+  }
   rec = new SR();
   rec.lang = 'ko-KR';
   rec.interimResults = true;
@@ -331,7 +342,7 @@ function toggleMic() {
   rec.onresult = e => { $('#idea').value = base + [...e.results].map(r => r[0].transcript).join(''); };
   rec.onstart = () => { $('#micBtn').classList.add('rec'); $('#micHint').textContent = '듣고 있어요… 말이 끝나면 자동으로 멈춰요'; };
   rec.onend = () => { $('#micBtn').classList.remove('rec'); $('#micHint').textContent = ''; rec = null; };
-  rec.onerror = e => toast('음성 인식 오류: ' + e.error);
+  rec.onerror = e => toast(e.error === 'not-allowed' ? '마이크 권한을 허용해 주세요' : e.error === 'no-speech' ? '말소리가 안 들렸어요. 다시 눌러 주세요' : '음성 인식 오류: ' + e.error);
   rec.start();
 }
 
@@ -343,7 +354,6 @@ document.addEventListener('click', async e => {
   if (t.dataset.play) return playById(t.dataset.play);
   if (t.hasAttribute('data-close')) return closeSheet();
   if (t.classList.contains('soon')) return toast('곧 열려요');
-  if (t.classList.contains('sug')) { $('#idea').value = t.textContent; return $('#idea').focus(); }
   if (t.id === 'focusIdea') return $('#idea').focus();
   if (t.id === 'sendBtn') return startCreate($('#idea').value);
   if (t.id === 'micBtn') return toggleMic();
@@ -375,5 +385,16 @@ $('#sheetBg').addEventListener('click', e => { if (e.target.id === 'sheetBg') cl
 $('#idea').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); startCreate($('#idea').value); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#sheetBg').classList.contains('hidden')) closeSheet(); else if (current) closeGame(); } });
 
+async function seedCovers() {
+  for (const s of SEEDS) {
+    if (covers[s.id]) continue;
+    try {
+      const c = await api('cover', { plan: { title: s.title, oneLine: s.oneLine, genre: s.genre } });
+      if (c.svg) { covers[s.id] = c.svg; save('ap-covers', covers); renderAll(); }
+    } catch { return; }
+  }
+}
+
 renderAll();
 go('home');
+seedCovers();

@@ -1,4 +1,4 @@
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const KEYS = 'ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space';
 
 const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디어와 플레이어 조작 프로필을 보고 짧고 재밌는 웹 게임 기획서를 만든다.
@@ -50,6 +50,14 @@ const EXPLAIN_SYS = `너는 코딩을 처음 배우는 중학생에게 설명하
 4. 난이도를 바꾸려면 어디를 고치나
 5. 직접 바꿔보면 재밌는 한 가지`;
 
+const COVER_SYS = `너는 모바일 게임 표지 일러스트레이터야. 게임 정보를 보고 앱스토어 게임 아이콘처럼 멋진 표지 그림을 SVG 하나로 그린다.
+규칙:
+- <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> 로 시작하고 </svg> 로 끝난다. 다른 글은 쓰지 않는다.
+- 글자, script, 외부 이미지, 외부 폰트, 링크 금지.
+- 배경 전체를 그라디언트로 채우고, 게임의 주인공이나 핵심 물건을 가운데 크게 그린다.
+- 도형, 그라디언트, 그림자, 하이라이트로 입체감 있게. 허접하면 실패다.
+- 코드는 6000자 이하.`;
+
 async function gemini(system, user, json) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
     method: 'POST',
@@ -99,6 +107,12 @@ export default async function handler(req, res) {
     if (task === 'fix') {
       const t = await gemini(FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, false);
       return res.json({ code: clean(t) });
+    }
+    if (task === 'cover') {
+      const t = await gemini(COVER_SYS, `게임 정보:\n${JSON.stringify(plan)}`, false);
+      const m = t.match(/<svg[\s\S]*<\/svg>/i);
+      const svg = m && !/<script|on\w+\s*=|href\s*=\s*["']?(?!#)/i.test(m[0]) ? m[0] : '';
+      return res.json({ svg });
     }
     if (task === 'explain') {
       const t = await gemini(EXPLAIN_SYS, code, false);
