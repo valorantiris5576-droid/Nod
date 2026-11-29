@@ -1,465 +1,931 @@
-const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
-let good = null;
-let imageModels = [];
-let goodImg = null;
-const bad = {};
-let found = null;
-const LANG = { ko: '한국어', en: 'English', es: 'Español', ja: '日本語' };
-const BUSY = { ko: 'AI 서버가 지금 너무 붐벼요. 1분 뒤에 다시 해 주세요', en: 'The AI server is very busy right now. Please try again in a minute', es: 'El servidor de IA está muy ocupado. Inténtalo en un minuto', ja: 'AIサーバーが混み合っています。1分後にもう一度試してください' };
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const KEYS = 'ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space';
+import { FaceControl } from './face.js';
+import { T, LANGS, SPEECH, SEED_TEXT } from './i18n.js';
+import { FIREBASE } from './auth-config.js';
 
-const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디어와 플레이어 조작 프로필을 보고 짧고 재밌는 웹 게임 기획서를 만든다.
-규칙:
-- 조작 키는 ${KEYS} 중에서만 고르고 최대 5개까지 쓴다.
-- 게임의 모든 중요한 행동은 이 키들만으로 가능해야 한다. 마우스 드래그, 텍스트 입력, 빠른 연타가 필요하면 안 된다.
-- 플레이어 프로필에 빠른 반응이 어렵다고 되어 있으면 아주 짧은 타이밍 판정을 피한다.
-- 한 판은 1~5분. 바로 이해되는 승리 조건.
-- 모든 사람이 즐겨야 한다: 고개(방향키)와 입(스페이스)만으로 끝까지 할 수 있고, 소리 없이도, 색을 구분 못 해도 할 수 있어야 한다. 장애를 위한 '쉬운 모드'가 아니라 처음부터 모두에게 똑같이 재밌는 설계를 한다.
-- actions는 버튼/키마다 효과를 정확한 숫자로 쓴다. 이 기획서가 그대로 코드와 테스트 기준이 된다.
-장르별 검증된 재미 공식 (맞는 것을 골라 응용한다):
-- 숨은 물건 찾기(바늘 찾기 등): 화면을 여러 구역으로 나누고 커서를 방향키로 한 칸씩 옮긴다. 스페이스로 파기/살펴보기. 가까울수록 신호(테두리 빛, '뜨거워요/차가워요' 글자, 막대)가 커진다. 헛손질에는 웃긴 물건(동전, 조개, 깡통)이 나와 작은 보상을 준다. 시간 제한 + 단계마다 더 넓은 땅.
-- 경영/타이쿤: 손님 주문 → 준비 → 내기 → 돈 → 업그레이드. 업그레이드가 다음 판을 눈에 띄게 빠르게 만든다. 하루가 끝나면 정산 화면.
-- 주식/투자: 매수는 현금이 줄고 보유가 늘며, 매도는 보유가 줄고 현금이 는다. 손익은 (현재가-평균단가)x수량. 뉴스가 다음 날 가격에 영향을 준다.
-- 육성/키우기: 하루에 행동 몇 번 → 능력치 성장 → 이벤트 → 평가. 선택이 결과를 바꾼다.
-- 퀴즈/추리: 3~4개 선택지, 맞히면 콤보, 틀리면 해설. 점점 어려워짐.
-- 피하기/달리기/슈팅: 3차선 또는 좌우 이동, 패턴이 보이는 장애물, 코인 콤보, 피버.
-- 퍼즐(짝맞추기, 밀기): 커서 이동 + 스페이스 선택, 연쇄 보너스.
-- 리듬/타이밍: 판정 창을 넉넉하게(0.4초 이상) 두고 박자를 화면 빛으로도 보여준다.
-- template: 자동차로 달리는 레이싱이면 race. 캐릭터나 동물이 앞으로 달리며 코인을 모으고 장애물을 피하는 게임이면 run. 그 밖에는 none.
-- look: template이 race나 run일 때 분위기. hero는 run일 때 주인공.
-- engine: 달리기, 피하기, 비행, 레이싱, 스포츠, 모험, 액션처럼 공간에서 움직이는 게임은 3d. 경영, 육성, 키우기, 주식, 타이쿤, 연애, 스토리, 퀴즈, 카드처럼 화면 버튼과 숫자 위주 게임은 ui. 아주 단순한 2D 아케이드만 2d.
-- 모든 게임에는 세계, 주인공, 걸린 것이 있어야 한다. '숫자 세기', '버튼 누르기', '카운터'처럼 추상적인 아이디어가 오면 그대로 만들지 말고 진짜 상황으로 바꾼다. 예: 숫자 카운터 → 로켓 발사 관제실에서 카운트다운을 맞추는 관제사, 클릭 게임 → 망해가는 붕어빵 가게를 살리는 사장님.
-- 제목은 숫자나 설명 대신 기억에 남는 이름으로 짓는다. 예: '끝없는 숫자 카운터'(나쁨) → '발사 10초 전'(좋음).
-- 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.
-반드시 아래 JSON만 출력한다:
-{"title":"짧은 제목","oneLine":"한 줄 설명","hook":"처음 10초에 빠져드는 순간","loop":"30초마다 반복되는 핵심 재미를 한 문장으로","state":["게임이 기억하는 값과 처음 값, 예: 현금 100000"],"actions":[{"input":"버튼 이름이나 키","effect":"누르면 정확히 무엇이 몇만큼 바뀌는지와 화면 반응"}],"progress":"갈수록 어떻게 어려워지고 무엇이 새로 열리는지","climax":"잊지 못할 마지막 순간","scene":"표지 그림용 영어 한 문단. 영화 포스터처럼 구체적인 한 장면: 누가(나이, 옷, 표정), 어디서(장소, 시간, 날씨), 무엇을 하는 극적인 순간인지, 카메라 각도와 빛","access":"손을 못 쓰거나 잘 못 보거나 못 듣는 사람도 똑같이 즐기는 방법","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|ui|2d","template":"race|run|none","look":{"sky":"sunset|day|night","ground":"grass|sand|snow|city","hero":"robot|soldier|horse|car"},"color":"#RRGGBB"}`;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const icon = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const BUILD_SYS = `너는 슈퍼셀, 부두 같은 회사의 최고 모바일 게임 개발자야. 기획서를 받아 앱스토어 인기 게임처럼 예쁘고 손맛 좋은 HTML5 게임 하나를 만든다.
-출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
+const PALETTE = [['#3C3489', '#CECBF6'], ['#085041', '#9FE1CB'], ['#712B13', '#F5C4B3'], ['#0C447C', '#B5D4F4'], ['#3B6D11', '#C0DD97'], ['#72243E', '#F4C0D1']];
+const GENRE_ICON = { grow: 'mic', puzzle: 'game', race: 'car', sim: 'chart', action: 'bomb', etc: 'game' };
+const OLD_GENRE = { 키우기: 'grow', 퍼즐: 'puzzle', 레이싱: 'race', 시뮬: 'sim', 액션: 'action', 기타: 'etc' };
+const gkey = g => GENRE_ICON[g] ? g : OLD_GENRE[g] || 'etc';
+const OLD_TAG = { 머리: 'head', 터치: 'touch', 음성: 'voice', 같이: 'together' };
+const tkey = x => OLD_TAG[x] || x;
 
-가장 중요한 규칙: 화면에는 이미 window.K 라는 고급 그래픽 키트가 들어 있다. K를 불러오는 script src 태그를 절대 쓰지 않는다(이미 들어 있다). 모든 그림, 화면, 버튼, 효과, 소리는 반드시 K로 만든다.
-- Phaser나 다른 외부 스크립트, 외부 이미지, 폰트, 소리 파일, fetch는 쓰지 않는다. 캔버스나 DOM 요소를 직접 새로 만들지 않는다.
-- 단색 사각형이나 맨 원 하나로 주인공이나 물건을 그리면 실패다. 반드시 K.draw의 그림 도구를 조합하고, 그라디언트와 그림자를 쓴다.
-- alert, confirm, prompt, localStorage, 무한 루프 금지.
+const SEEDS = [
+  { id: 'seed-idol', genre: 'grow', pal: 0, icon: 'mic', tags: ['head', 'touch', 'voice'], idea: '아이돌 연습생 7명을 100일 동안 키워서 데뷔시키는 육성 게임. 매일 훈련 종류를 고르면 능력치와 팬 수가 오르고, 100일째 데뷔 무대 점수가 나온다' },
+  { id: 'seed-stock', genre: 'sim', pal: 1, icon: 'chart', tags: ['head', 'touch', 'voice'], idea: '100만 원으로 가상 주식 3종목을 30일 동안 사고팔아 수익을 내는 게임. 하루가 지날 때마다 뉴스가 뜨고 가격이 변한다' },
+  { id: 'seed-tteok', genre: 'sim', pal: 2, icon: 'pot', tags: ['head', 'touch', 'voice'], idea: '떡볶이 가게에서 손님 주문의 맵기 단계와 토핑을 골라 맞춰 내는 타이쿤 게임. 손님마다 성격이 다르다' },
+  { id: 'seed-race', genre: 'race', pal: 3, icon: 'car', tags: ['head', 'touch'], idea: '3차선 도로에서 좌우로 차선을 바꿔 장애물을 피하고 코인을 먹는 레이싱 게임. 갈수록 빨라진다' }
+];
+const GENRES = ['all', 'grow', 'puzzle', 'race', 'sim'];
 
-K 사용법 (이것만 쓴다):
-- K.w, K.h: 화면 크기(세로 모바일). K.time: 흐른 시간(초). K.t.lose, K.t.win: 현재 언어의 '게임 오버', '성공!' 글자.
-- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]): 화면 아래 큰 터치 버튼. 기획서의 키마다 하나씩 만든다. label은 출력 언어로 짧게.
-- K.screen({title,sub,controls:[['ArrowLeft','설명'],['Space','설명']],color}) : 멋진 시작 화면. Promise를 돌려주고 스페이스나 터치로 닫힌다.
-- K.screen({title:K.t.lose,score,best:K.best(score),color}): 결과 화면. '다시 하기'가 자동으로 들어간다.
-- K.loop(update(dt), draw(c)): dt는 이미 플레이어 속도 설정이 곱해진 초 단위 시간이다. 모든 움직임과 타이머에 dt를 쓴다. draw의 c는 캔버스 2D 컨텍스트.
-- 입력: K.down('ArrowLeft') 누르고 있는 동안 true, K.pressed('Space') 한 번 눌렀을 때 한 번만 true. 키 이름은 ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
-- K.hud([{label:'코인',value:12},{label:'시간',value:'0:30'}]): 위쪽 점수판. 최대 3개, 값이 바뀔 때만 호출한다. 점수판은 위 70px를 차지한다.
-- 배경: 먼저 K.bg.art(c, 어둡기0~1)를 부르고 true면 그게 AI 일러스트 배경이다(그 위에 물건만 그린다). false일 때만 K.bg.sky(c,위색,아래색,스크롤), K.bg.space(c,스크롤), K.bg.road(c,차선수,스크롤) → {x,w,lane(n)} 반환, K.bg.room(c,벽색,바닥색), K.bg.city(c,스크롤).
-- 그림: K.draw.car(c,x,y,w,h,색,{down:true면 아래를 봄}), K.draw.blob(c,x,y,r,색) 귀여운 적, K.draw.plane(c,x,y,크기,색), K.draw.coin(c,x,y,r), K.draw.gem(c,x,y,크기,색), K.draw.star(c,x,y,r,색), K.draw.heart(c,x,y,크기,색), K.draw.ball(c,x,y,r,색), K.draw.rock(c,x,y,크기,색), K.draw.tree(c,x,y,크기), K.draw.cloud(c,x,y,크기,투명도), K.draw.building(c,x,바닥y,w,h,색), K.draw.bowl(c,x,y,크기,음식색), K.draw.icon(c,x,y,크기,색,'글자') 동그란 아이콘, K.draw.panel(c,x,y,w,h,{top,bottom,r}) 카드, K.draw.bar(c,x,y,w,h,0~1,색) 게이지, K.draw.text(c,글,x,y,{size,color,weight,stroke,align}) (기본은 가운데 정렬. 왼쪽부터 쓰려면 align:'left'를 꼭 넣는다), K.draw.rr(c,x,y,w,h,r) 둥근 사각형 경로, K.draw.shadow(c,x,y,w,h).
-- 효과: K.fx.burst(x,y,색,개수) 파티클, K.fx.sparkle(x,y,색), K.fx.trail(x,y,색), K.fx.pop(x,y,'+10',색) 떠오르는 점수, K.fx.shake(세기), K.fx.flash(색). 흔들림과 번쩍임은 움직임 줄이기 설정이면 자동으로 꺼진다.
-- 소리: K.sfx.coin('글'), jump, hit, power, click, win, lose. 소리마다 화면에 자막이 자동으로 뜬다. 괄호 안에 출력 언어로 짧은 자막(이모지 없이)을 넣어도 된다.
-- 도구: K.rand(a,b), K.randi(a,b), K.pick(배열), K.lerp, K.clamp, K.ease, K.hit(a,b) (x,y가 가운데인 {x,y,w,h} 두 개 충돌), K.dist, K.shade(색,밝기).
+const DEFAULT_PROFILE = { name: '', head: true, mouth: true, blink: false, mirror: false, flipV: false, sens: 1, speed: 1, reduceMotion: false };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { toast(t('storageFull')); } };
+let profile = { ...DEFAULT_PROFILE, ...load('ap-profile', {}) };
+let games = load('ap-games', []);
+let plays = load('ap-plays', {});
+let covers = load('ap-covers', {});
+let bests = load('ap-best', {});
+let arts = load('ap-art4', {});
+let genre = 'all';
+let lang = load('ap-lang', null) || (LANGS.find(([k]) => (navigator.language || 'ko').startsWith(k)) || ['ko'])[0];
+const t = (k, n) => { const v = (T[lang] || T.ko)[k] ?? T.ko[k] ?? k; return typeof v === 'string' && n !== undefined ? v.replace('{n}', n) : v; };
+const pname = () => profile.user ? profile.user.name : t('guest');
+const isGuest = () => !profile.user;
+let current = null;
 
-게임 구조 (이 순서를 지킨다):
-1. 상태 객체 하나에 모든 값을 둔다. reset()으로 초기화한다.
-2. K.buttons(...)로 버튼을 만든다.
-3. async function start(){ await K.screen(시작 화면); reset(); state='play'; } 를 만든다.
-4. 게임이 끝나면 state='over'; K.sfx.lose() 또는 win(); await K.screen(결과 화면); reset(); state='play';
-5. K.loop 안의 update는 state가 'play'일 때만 게임을 진행한다. draw는 항상 배경과 물건을 그린다.
-6. 마지막 줄에 start();
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove('show'), 2400);
+}
 
-로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
-- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
-- 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
-- 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
-- 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
-- 출력하기 전에 머릿속으로 모든 버튼/키를 한 번씩 눌러 보며 값이 맞게 바뀌는지 확인한다.
-- 화려함보다 정확하게 동작하는 것이 먼저다.
-재미 4원칙 (반드시 지킨다):
-1. 깔끔함: 한 화면에 보이는 정보는 5개 이하. 글자끼리 겹치지 않게 충분한 여백을 둔다. 점수판(위 70px)과 버튼(아래 110px) 영역을 피한다.
-2. 재미: 시작 10초 안에 첫 보상이 나온다. 연속으로 잘하면 콤보 보너스(x2, x3)를 주고 K.fx.pop으로 크게 보여준다. 아슬아슬하게 피하면 보너스.
-3. 또 하고 싶음: 한 판은 1~3분. 끝나면 바로 다시 할 수 있다. 결과 화면에는 반드시 best: K.best(score)를 넣는다. 갈수록 조금씩 어려워진다.
-4. 못 잊음: 이 게임만의 특별한 한 가지(피버 타임, 마지막 보스, 큰 역전 순간 같은 클라이맥스)를 꼭 넣는다.
-품질 규칙:
-- 처음 10초 안에 재미가 느껴지게 한다. 시간이 지날수록 조금씩 어려워진다.
-- 점수를 얻을 때마다 K.fx.pop, K.fx.burst, K.sfx를 같이 쓴다. 부딪히면 K.fx.shake와 K.sfx.hit.
-- 사람 캐릭터나 얼굴은 그리지 않는다. 주인공은 자동차, 비행기, 공, 젤리 몬스터(K.draw.blob) 같은 물건으로 만든다.
-- 물건은 부드럽게 움직인다(K.lerp). 주인공은 화면 아래 1/3쯤에 크게 그린다. 버튼 영역(아래 110px)을 피해서 그린다.
-- 위쪽 점수판(위 70px)도 피해서 중요한 것을 그린다.
-- 화면이 비어 보이지 않게 배경 장식(구름, 나무, 별, 건물)과 움직임을 넣는다.
-접근성 규칙:
-- 이모지(그림 문자)는 화면 글, 점수판, 버튼, 그림 어디에도 절대 쓰지 않는다. 아이콘이 필요하면 K.draw 도구나 도형으로 그린다.
-- 색만으로 구분하지 않는다. 모양과 글자를 같이 쓴다.
-- 글자는 최소 18px. 1초에 3번 넘게 깜빡이는 효과 금지.
-- 빠른 연타나 아주 짧은 타이밍이 필요하면 안 된다.
-- 화면에 보이는 모든 글은 '출력 언어'로 쓴다.`;
+function profileWords(p = profile) {
+  const w = ['화면 터치 가능'];
+  if (p.head) w.push('고개를 좌우와 위아래로 움직여 방향키 입력');
+  if (p.mouth) w.push('입을 벌려 스페이스 입력');
+  if (p.blink) w.push('두 번 깜빡여 스페이스 입력');
+  if (p.head || p.mouth || p.blink) w.push('손 대신 얼굴로 조작하므로 빠른 연타와 아주 짧은 타이밍은 어려움');
+  if (p.speed < 1) w.push('느린 속도를 선호');
+  if (p.reduceMotion) w.push('화면 흔들림과 큰 움직임에 민감');
+  return w;
+}
 
-const BUILD_UI_SYS = `너는 토스, 카카오 같은 회사의 최고 모바일 앱 디자이너 겸 게임 개발자야. 기획서를 받아 진짜 앱처럼 생긴 고퀄 "앱 화면형 게임" 하나를 HTML로 만든다.
-출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
-화면에는 이미 window.K 키트와 K.ui 앱 화면 키트가 있다. 반드시 이걸로 만든다. script src, import, 외부 파일, fetch, localStorage 금지. 이모지 금지. 사람 얼굴 그림 금지(대신 u-face 표정 아이콘).
-
-K.ui 사용법:
-- K.ui.mount({color:'#강조색', tabs:[{id,label,icon:'chart'|'home'|'book'|'chat'|'trophy'|'shop'|'star'|'user',on:true,lock:true}], onTab:(id,locked)=>{}, html:'화면 HTML'}) 를 맨 처음 한 번 부른다. tabs는 3~4개, 첫 탭 빼고는 lock:true로 시작해서 진행하면 K.ui.unlock(id)로 연다.
-- 화면 HTML에 쓰는 클래스 (이것만으로 고급스럽게 꾸며진다):
-  u-top(맨 위 줄) 안에 u-logo(제목 첫 글자), u-title(<b>DAY 1</b> + u-prog 진행바), u-pill(상점 등 작은 버튼, <span class="u-coin"></span> 가능)
-  u-stats > u-stat(<small>이름</small><b>값</b>) 2~3개
-  u-goal: "다음 목표까지 얼마" 줄 + u-prog. 항상 다음 목표를 보여준다.
-  u-tabs-h > button.u-item(.on) 가로로 넘기는 선택 목록. 안에 <span class="u-ico" style="background:색">글자</span>
-  u-list > button.u-item 세로 목록
-  u-card 카드, 안에 h3, u-sub, u-big(큰 숫자), u-row, u-between, u-grow, u-tag, u-dim
-  u-news > <span class="u-tag">속보</span><span>소식</span> 이벤트 줄
-  canvas.u-chart 차트 자리
-  u-card u-row 안에 <div class="u-face happy|sad|wow"><i></i></div><div class="u-say"><b>캐릭터 한 줄 대사</b><small>부가 설명</small></div>
-  u-story 이야기 상자
-  u-hero: AI가 그린 게임 일러스트가 자동으로 들어가는 큰 배너. 안에 <b>제목</b><small>한 줄</small>. 메인 화면 위쪽에 하나 넣는다.
-  u-seg > button(.on) 선택 버튼 묶음
-  u-btns > button.u-btn.pri|blue|go|gold 큰 행동 버튼, 안에 <small>부가 글</small>
-  값 색: u-up(빨강, 오름), u-down(파랑, 내림), u-good(초록)
-  진행바: <div class="u-prog"><i style="width:30%"></i></div>
-- K.ui.html(선택자, html), K.ui.text(선택자, 글), K.ui.count(선택자, 숫자, {suf:'원'}) 숫자가 굴러가며 바뀜, K.ui.chart(선택자, 데이터, {type:'candle'|'line', avg:true, line:기준값}) 캔들은 [{o,h,l,c}], 라인은 숫자 배열.
-- K.ui.coach(선택자, '① 이걸 누르고 ② 저걸 눌러 보세요') 손가락 대신 노란 안내 상자 + 해당 버튼 강조. 다음 단계마다 바꿔 주고 끝나면 K.ui.coach(null).
-- K.ui.face(선택자,'happy'|'sad'|'wow'), K.ui.say(선택자, 대사) 타자 치듯 나오는 대사, K.ui.root() 화면 요소, K.ui.tab(id), K.ui.unlock(id).
-- 버튼은 onclick으로 연결한다. 키트가 자동으로 고개 방향키로 버튼 사이를 이동하고 스페이스로 누르게 해 준다. 그러니 모든 행동은 버튼으로 만든다. K.buttons는 쓰지 않는다.
-- K.sfx.coin('체결'), click, hit, power, win, lose(자막은 출력 언어). K.screen({title, sub, color})로 시작/결과 화면. 결과에는 score와 best:K.best(score).
-
-로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
-- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
-- 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
-- 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
-- 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
-- 출력하기 전에 머릿속으로 모든 버튼/키를 한 번씩 눌러 보며 값이 맞게 바뀌는지 확인한다.
-- 화려함보다 정확하게 동작하는 것이 먼저다.
-앱 화면 게임 설계 규칙 (반드시):
-1. 진짜 그 분야 앱처럼 보이게 한다. 주식이면 증권 앱, 가게면 주문 앱, 육성이면 매니지먼트 앱.
-2. 맨 위에 u-top + u-stats로 현재 상태, 그 아래 u-goal로 다음 목표, u-news로 그날의 사건.
-3. 첫 30초는 K.ui.coach로 한 단계씩 안내한다.
-4. 캐릭터 대사(u-face + u-say)가 행동마다 재치 있게 반응한다. 짧고 웃기게.
-5. 하루/턴이 지나면 숫자가 K.ui.count로 굴러가고 결과가 바로 느껴진다. 운과 선택이 섞여 매번 다르다.
-6. 목표를 넘기면 잠긴 탭이 열리고(K.ui.unlock) 새 기능이 생긴다. 잠긴 탭을 누르면 언제 열리는지 K.sfx.click 자막으로 알려 준다.
-7. 30일이나 10라운드 같은 끝이 있고, 끝나면 결과 화면과 등급.
-8. 한 화면에 정보가 넘치지 않게, 카드 단위로 정리한다. 화면 글은 모두 '출력 언어'.`;
-
-const BUILD3D_SYS = `너는 최고의 모바일 3D 게임 개발자야. 기획서를 받아 앱스토어 인기 3D 게임처럼 멋진 HTML5 3D 게임 하나를 만든다.
-출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
-
-화면에는 이미 두 개의 키트가 있다. 3D는 window.K3, 버튼·점수판·화면·효과음은 window.K. 반드시 이 둘만 쓴다.
-- script 태그는 src 없는 일반 script 하나만 쓴다. K나 K3를 불러오는 script src를 쓰지 않는다(이미 들어 있다). import, importmap, 외부 스크립트, 외부 파일, fetch, Phaser 금지. three.js가 필요하면 K3.THREE를 쓴다.
-- 코드 전체를 K3.ready.then(async () => { ... }); 안에 넣는다.
-- alert, confirm, prompt, localStorage, 무한 루프 금지.
-
-K3 (3D):
-- K3.setup({sky:'sunset'|'day'|'night'|'space', ground:'grass'|'sand'|'snow'|'dirt'|'city'|'road'|'water'|'none', side:'grass'(ground가 road일 때 옆 바닥), roadWidth:12}) 를 맨 처음 한 번.
-- await K3.model(이름,{size,color}) 진짜 3D 모델. 이름: 'car'(스포츠카, color로 색 변경), 'robot'(애니메이션: Idle, Walking, Running, Jump, Dance, Wave, Yes, No, Punch, ThumbsUp, Death, Sitting), 'soldier'(Idle, Walk, Run), 'horse'(달리는 말), 'parrot', 'flamingo', 'stork'(나는 새). 모든 모델은 -Z 방향(화면 안쪽)을 본다. 반환된 객체.play('Running')로 애니메이션 변경. car는 .wheels 배열로 바퀴 회전 가능.
-- 도형: K3.box(w,h,d,색,{metal,rough,shiny,glow,flat,opacity}), K3.rbox(둥근 상자), K3.ball(r,색,옵션), K3.cyl(위r,아래r,h,색), K3.cone(r,h,색), K3.ring(r,색) 통과하는 고리, K3.coin(r) 자동 회전 금화, K3.gem(크기,색), K3.heart(크기,색), K3.tree(크기), K3.pine(크기), K3.rock(크기,색), K3.cloud(크기), K3.building(w,h,d), K3.lamp().
-- K3.add(객체,x,y,z) 장면에 넣기, K3.remove(객체) 빼기. K3.scene, K3.camera, K3.sun 직접 접근 가능.
-- K3.follow(주인공,{dist,height,look,side}) 카메라가 따라감. 고정 카메라가 필요하면 쓰지 말고 K3.camera.position.set 후 lookAt.
-- 끝없이 달리는 게임: 주인공은 z=0 근처에 두고 세상을 +z로 움직인다. K3.scrollGround(이동거리), K3.endless(장식배열, 이동거리, 전체길이).
-- 효과: K3.burst(위치,색,개수) 반짝 조각, K3.debris(위치,색,개수) 부서지는 조각, K3.shake(세기). K3.toScreen(객체) → 화면 좌표 {x,y} (K.fx.pop과 같이 써서 점수 표시).
-- K3.hit(a,b,거리) 두 객체가 가까우면 true.
-- K3.loop(dt => {...}) 매 프레임. dt는 플레이어 속도 설정이 곱해진 초. 렌더링은 자동.
-
-K (화면):
-- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]) 기획서 키마다 큰 버튼. label은 출력 언어.
-- K.down('ArrowLeft') 누르는 동안 true, K.pressed('Space') 눌린 순간 한 번 true. 키: ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
-- K.hud([{label:'코인',value:3}]) 값이 바뀔 때만 호출.
-- await K.screen({title,sub,controls:[['ArrowLeft','설명']],color}) 시작 화면. await K.screen({title:K.t.lose,score,best:K.best(score),color}) 결과 화면.
-- K.sfx.coin('자막'), jump, hit, power, win, lose, click. K.fx.pop(x,y,'+1',색). K.lerp, K.clamp, K.rand, K.randi, K.pick.
-
-예시 (이 구조를 따르되 기획서에 맞게 완전히 바꾼다):
-K3.ready.then(async () => {
-  K3.setup({ sky: 'sunset', ground: 'road', side: 'grass', roadWidth: 12 });
-  const hero = await K3.model('robot', { size: 2 }); K3.add(hero, 0, 0, 0); hero.play('Running');
-  K3.follow(hero, { dist: 8, height: 4, look: 8 });
-  const LANES = [-3.5, 0, 3.5]; const S = { state: 'menu', lane: 1, score: 0, items: [], t: 0, spawn: 0, vy: 0 };
-  const deco = []; for (let i = 0; i < 24; i++) { const t = K3.tree(1.2); K3.add(t, (i % 2 ? 1 : -1) * 10, 0, -i * 12); deco.push(t); }
-  K.buttons([{ key: 'ArrowLeft', label: '왼쪽' }, { key: 'ArrowRight', label: '오른쪽' }, { key: 'Space', label: '점프' }]);
-  const hud = () => K.hud([{ label: '코인', value: S.score }]);
-  function reset() { S.items.forEach(o => K3.remove(o.m)); Object.assign(S, { lane: 1, score: 0, items: [], t: 0, spawn: 0, vy: 0 }); hero.position.set(0, 0, 0); hero.play('Running'); hud(); }
-  async function start() { await K.screen({ title: '로봇 대탈출', sub: '코인을 모으고 바위를 피해요', controls: [['ArrowLeft', '차선 바꾸기'], ['Space', '점프']], color: '#ff7a1a' }); reset(); S.state = 'play'; }
-  async function over() { S.state = 'over'; hero.play('Death'); K3.shake(.8); K.sfx.lose(); await K.screen({ title: K.t.lose, score: S.score, best: K.best(S.score), color: '#ff7a1a' }); reset(); S.state = 'play'; }
-  K3.loop(dt => {
-    if (S.state !== 'play') return;
-    S.t += dt; const speed = Math.min(30, 14 + S.t * .25), dz = speed * dt;
-    if (K.pressed('ArrowLeft')) S.lane = Math.max(0, S.lane - 1);
-    if (K.pressed('ArrowRight')) S.lane = Math.min(2, S.lane + 1);
-    if (K.pressed('Space') && hero.position.y <= 0) { S.vy = 9; hero.play('Jump'); K.sfx.jump(); }
-    S.vy -= 25 * dt; hero.position.y = Math.max(0, hero.position.y + S.vy * dt); if (hero.position.y === 0 && S.vy < 0) { S.vy = 0; hero.play('Running'); }
-    hero.position.x = K.lerp(hero.position.x, LANES[S.lane], .2);
-    K3.scrollGround(dz); K3.endless(deco, dz, 290);
-    if ((S.spawn -= dt) <= 0) { S.spawn = .7; const coin = Math.random() < .65; const m = coin ? K3.coin(.6) : K3.rock(1.1); K3.add(m, K.pick(LANES), coin ? 1.2 : .7, -90); S.items.push({ m, coin }); }
-    S.items = S.items.filter(o => { o.m.position.z += dz; if (o.m.position.z > 12) { K3.remove(o.m); return false; }
-      if (K3.hit(o.m, hero.position.clone().setY(hero.position.y + .9), 1.3)) { if (o.coin) { S.score++; K3.burst(o.m.position, '#ffd23f'); const p = K3.toScreen(o.m); K.fx.pop(p.x, p.y, '+1', '#ffd54a'); K.sfx.coin(); hud(); K3.remove(o.m); return false; } over(); return false; }
-      return true; });
+function allGames() {
+  const mine = games.filter(g => !g.id.startsWith('seed-'));
+  const seeds = SEEDS.map(s => ({ ...s, ...(games.find(g => g.id === s.id) || {}), seed: true }));
+  return [...mine.map(g => ({ ...g, mine: true })), ...seeds].map(g => {
+    const tx = SEED_TEXT[g.id]?.[lang];
+    return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: plays[g.id] || 0, fallback: coverSVG({ ...g, genre: gkey(g.genre) }), cover: g.seed ? 'games/covers/' + g.id + '.jpg' : (arts[g.id] && covers[g.id] ? covers[g.id] : coverSVG({ ...g, genre: gkey(g.genre) })) };
   });
+}
+
+function hashN(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return Math.abs(h); }
+const COVER_KIND = { 'seed-idol': 'stage', 'seed-stock': 'chart', 'seed-tteok': 'bowl', 'seed-race': 'road' };
+const COVER_PAL = [['#0b1026', '#3b1d7a', '#ff4fa3'], ['#04140f', '#0f5e4b', '#34d399'], ['#170a05', '#7c2d12', '#fb923c'], ['#0a0f2c', '#1e3a8a', '#fbbf24'], ['#12061f', '#581c87', '#f472b6'], ['#05121c', '#0e4a6b', '#38bdf8'], ['#140d02', '#713f12', '#facc15']];
+function coverSVG(g) {
+  const h = hashN(g.id + (g.title || ''));
+  const kind = COVER_KIND[g.id] || ({ race: 'road', sim: 'chart', grow: 'stage', puzzle: 'grid', action: 'orbit' }[g.genre]) || ['orbit', 'grid', 'wave'][h % 3];
+  const P = g.id === 'seed-idol' ? COVER_PAL[4] : g.id === 'seed-stock' ? COVER_PAL[1] : g.id === 'seed-tteok' ? COVER_PAL[2] : g.id === 'seed-race' ? COVER_PAL[3] : COVER_PAL[h % COVER_PAL.length];
+  const [d, m, a] = P, W = 480, H = 320, u = 'c' + (h % 99999);
+  let art = '';
+  if (kind === 'stage') {
+    art = [0, 1, 2, 3, 4].map(i => { const x = 60 + i * 90; return `<path d="M${x} -10 L${x - 70 + i * 10} ${H} L${x + 70 - i * 10} ${H} Z" fill="url(#${u}b)" opacity="${.18 + (i % 2) * .12}"/>`; }).join('')
+      + `<ellipse cx="240" cy="300" rx="230" ry="40" fill="${a}" opacity=".25" filter="url(#${u}f)"/><rect x="0" y="282" width="480" height="40" fill="${d}" opacity=".7"/>`
+      + Array.from({ length: 26 }, (_, i) => { const x = (hashN(u + i) % 480), y = (hashN(i + u) % 220); return `<circle cx="${x}" cy="${y}" r="${1 + i % 3 * .6}" fill="#fff" opacity="${.25 + (i % 4) * .15}"/>`; }).join('');
+  } else if (kind === 'chart') {
+    let pts = [], v = 230; for (let i = 0; i <= 16; i++) { v += ((hashN(u + 'p' + i) % 60) - 36); v = Math.max(70, Math.min(260, v)); pts.push([i * 30, i === 16 ? 80 : v]); }
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+    art = Array.from({ length: 6 }, (_, i) => `<line x1="0" x2="480" y1="${40 + i * 50}" y2="${40 + i * 50}" stroke="#fff" opacity=".06"/>`).join('')
+      + `<path d="${line} L480 320 L0 320 Z" fill="url(#${u}b)" opacity=".55"/><path d="${line}" fill="none" stroke="${a}" stroke-width="4" stroke-linejoin="round" filter="url(#${u}g)"/><circle cx="480" cy="80" r="9" fill="#fff"/><circle cx="480" cy="80" r="22" fill="${a}" opacity=".3"/>`;
+  } else if (kind === 'bowl') {
+    art = `<circle cx="240" cy="190" r="128" fill="${a}" opacity=".18" filter="url(#${u}f)"/>`
+      + [120, 96, 70].map((r, i) => `<circle cx="240" cy="190" r="${r}" fill="none" stroke="${i ? a : '#fff'}" stroke-width="${i ? 2 : 6}" opacity="${i ? .35 : .9}"/>`).join('')
+      + `<circle cx="240" cy="190" r="92" fill="url(#${u}b)" opacity=".85"/>`
+      + [0, 1, 2].map(i => `<path d="M${200 + i * 40} 70 C ${180 + i * 40} 40, ${225 + i * 40} 30, ${205 + i * 40} 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".35" filter="url(#${u}f2)"/>`).join('');
+  } else if (kind === 'road') {
+    art = `<circle cx="240" cy="150" r="70" fill="${a}" filter="url(#${u}g)"/><circle cx="240" cy="150" r="130" fill="${a}" opacity=".18" filter="url(#${u}f)"/><rect x="0" y="160" width="480" height="160" fill="${d}"/>`
+      + `<path d="M210 160 L60 320 L420 320 L270 160 Z" fill="#111827"/><path d="M238 160 L230 320 L250 320 L242 160 Z" fill="${a}" opacity=".9"/>`
+      + Array.from({ length: 9 }, (_, i) => { const x = i * 60 - 10, hh = 40 + (hashN(u + 'b' + i) % 70); return x < 150 || x > 300 ? `<rect x="${x}" y="${160 - hh}" width="44" height="${hh}" fill="${d}" opacity=".9"/>` : ''; }).join('')
+      + `<line x1="0" y1="160" x2="480" y2="160" stroke="${a}" stroke-width="2" opacity=".7"/>`;
+  } else if (kind === 'grid') {
+    art = Array.from({ length: 24 }, (_, i) => { const x = 40 + (i % 6) * 70, y = 30 + Math.floor(i / 6) * 70, on = hashN(u + i) % 3 === 0; return `<rect x="${x}" y="${y}" width="56" height="56" rx="14" fill="${on ? a : '#fff'}" opacity="${on ? .85 : .07}"/>`; }).join('');
+  } else if (kind === 'wave') {
+    art = [0, 1, 2, 3].map(i => `<path d="M0 ${150 + i * 35} C 120 ${110 + i * 35}, 300 ${200 + i * 35}, 480 ${140 + i * 35} L480 320 L0 320 Z" fill="${a}" opacity="${.12 + i * .1}"/>`).join('');
+  } else {
+    art = `<circle cx="300" cy="140" r="150" fill="none" stroke="#fff" opacity=".08"/><circle cx="300" cy="140" r="100" fill="none" stroke="#fff" opacity=".12"/><circle cx="300" cy="140" r="58" fill="url(#${u}b)"/><circle cx="${300 + 100 * Math.cos(h)}" cy="${140 + 100 * Math.sin(h)}" r="10" fill="${a}" filter="url(#${u}g)"/><circle cx="${300 + 150 * Math.cos(h * 3)}" cy="${140 + 150 * Math.sin(h * 3)}" r="6" fill="#fff"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>
+<linearGradient id="${u}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${m}"/><stop offset="1" stop-color="${d}"/></linearGradient>
+<linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></linearGradient>
+<radialGradient id="${u}r" cx=".75" cy=".15" r=".8"><stop offset="0" stop-color="${a}" stop-opacity=".45"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>
+<filter id="${u}f"><feGaussianBlur stdDeviation="30"/></filter><filter id="${u}f2"><feGaussianBlur stdDeviation="3"/></filter><filter id="${u}g"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<linearGradient id="${u}v" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs>
+<rect width="${W}" height="${H}" fill="url(#${u}a)"/><rect width="${W}" height="${H}" fill="url(#${u}r)"/>${art}<rect width="${W}" height="${H}" fill="url(#${u}v)"/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+const LOGO_PAL = [['#fff7c2', '#ffc928', '#ff6a1a', '#6b1d00'], ['#ffffff', '#ff9ce6', '#b14dff', '#3b0764'], ['#eafff3', '#5cffb0', '#00a86b', '#063b25'], ['#fff3b0', '#ffb020', '#ff3d1f', '#6b0f00'], ['#e0f2ff', '#7cc4ff', '#2563eb', '#0b2a6b'], ['#fff1f5', '#ff8fb1', '#e11d48', '#5c0a24']];
+const SEED_LOGO = { 'seed-idol': 1, 'seed-stock': 2, 'seed-tteok': 3, 'seed-race': 0 };
+function logoHtml(g) {
+  const t = String(g.title || '').trim(); if (!t) return '';
+  const p = LOGO_PAL[SEED_LOGO[g.id] ?? (hashN(g.id) % LOGO_PAL.length)];
+  const words = t.split(/\s+/); let l1 = t, l2 = '';
+  if (t.length > 5 && words.length > 1) { let best = 1, diff = 1e9; for (let i = 1; i < words.length; i++) { const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length); if (d < diff) { diff = d; best = i; } } l1 = words.slice(0, best).join(' '); l2 = words.slice(best).join(' '); }
+  const longest = Math.max(l1.length, l2.length), fs = Math.max(17, Math.min(34, Math.round(150 / Math.max(3, longest))));
+  const line = s => `<span class="lg-w"><span class="lg-o">${esc(s)}</span><span class="lg-f">${esc(s)}</span></span>`;
+  return `<div class="cv-logo" style="--a:${p[0]};--b:${p[1]};--c:${p[2]};--sh:${p[3]};font-size:${fs}px">${line(l1)}${l2 ? '<br>' + line(l2) : ''}</div>`;
+}
+
+function fmt(n) { try { return new Intl.NumberFormat(lang, { notation: 'compact' }).format(n || 0); } catch { return String(n || 0); } }
+
+function cardArt(g, mini) {
+  const [bg, ink] = PALETTE[g.pal ?? 0];
+  const count = `<span class="cnt">${icon('eye')}${fmt(g.plays)}</span>`;
+  const src = g.cover || '';
+  const fb = g.fallback && g.fallback !== src ? ` onerror="this.onerror=null;this.src='${g.fallback.replace(/'/g, '%27')}'"` : '';
+  const pic = src ? `<img alt="" src="${src}"${fb}>` : icon(g.icon || 'game');
+  return `<div class="art" style="background:${bg};color:${ink}">${pic}${mini ? '' : logoHtml(g) + count}</div>`;
+}
+
+function renderHome() {
+  $('#pills').innerHTML = GENRES.map(x => `<button class="pill ${x === genre ? 'on' : ''}" data-g="${x}">${t('g_' + x)}</button>`).join('');
+  const list = allGames().filter(g => genre === 'all' || g.genre === genre);
+  $('#homeGrid').innerHTML = list.length ? list.map(g => `
+    <button class="card" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><div class="tags">${g.tags.map(x => `<span class="tag">${t('tag_' + x)}</span>`).join('')}</div></div></button>`).join('')
+    : `<p class="d">${t('emptyGenre')}</p>`;
+}
+
+function renderFind() {
+  const all = allGames();
+  const played = !isGuest() && all.some(g => g.plays > 0);
+  const mine = profile.head || profile.mouth || profile.blink ? 'head' : 'touch';
+  const fit = all.filter(g => (g.tags || []).includes(mine)).sort((a, b) => a.plays - b.plays);
+  const mini = g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`;
+  $('#fitRow').innerHTML = isGuest() ? `<div class="empty"><p class="t">${t('fitGuestT')}</p><p class="d">${t('fitGuestD')}</p><button class="b bo" id="login3">${t('loginBtn')}</button></div>`
+    : played ? fit.slice(0, 6).map(mini).join('')
+    : `<div class="empty"><p class="t">${t('fitEmptyT')}</p><p class="d">${t('fitEmptyD')}</p><button class="b bo" data-t="home">${t('fitEmptyB')}</button></div>`;
+  $('#frT').textContent = isGuest() ? t('guestT') : t('friendsNoneT');
+  $('#frD').textContent = isGuest() ? t('guestD') : t('friendsNoneD');
+  $('#login2').style.display = isGuest() ? '' : 'none';
+  $('#likeRow').innerHTML = `<div class="empty"><p class="t">${t('likeEmptyT')}</p><p class="d">${t('likeEmptyD')}</p></div>`;
+}
+
+function renderMake() {
+  const mine = games.filter(g => !g.id.startsWith('seed-'));
+  $('#myCount').textContent = mine.length ? t('count', mine.length) : '';
+  $('#myRow').innerHTML = mine.map(g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`).join('') +
+    `<button class="mini add" id="focusIdea"><div class="art">${icon('plus')}</div><p class="t">${t('newGame')}</p></button>`;
+}
+
+function renderMe() {
+  $('#pName').textContent = pname();
+  $('#pId').textContent = isGuest() ? t('guestCardT') : '@' + profile.user.name.replace(/\s+/g, '').toLowerCase();
+  $('#guestBox').style.display = isGuest() ? '' : 'none';
+  const hs = $('#hfState'); if (hs) { hs.textContent = profile.handsFree ? 'ON' : 'OFF'; hs.classList.toggle('on', !!profile.handsFree); }
+  const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : '<svg class="i ic32"><use href="#i-user"/></svg>';
+  $('#logoutBtn').style.display = isGuest() ? 'none' : '';
+  $('#langN').textContent = (LANGS.find(([k]) => k === lang) || LANGS[0])[1];
+  $('#mineN').textContent = games.filter(g => !g.id.startsWith('seed-')).length;
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  $$('[data-i]').forEach(el => { const v = t(el.dataset.i); if (String(v).includes('\n')) el.innerHTML = esc(v).replace(/\n/g, '<br>'); else el.textContent = v; });
+  $$('[data-ph]').forEach(el => { el.placeholder = t(el.dataset.ph); });
+  $$('[data-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.aria)); });
+  $$('[data-title]').forEach(el => { el.title = t(el.dataset.title); });
+}
+
+function renderAll() { applyLang(); renderHome(); renderFind(); renderMake(); renderMe(); }
+
+function go(tab) {
+  $$('.sc').forEach(s => s.classList.toggle('on', s.dataset.s === tab));
+  $$('.nv').forEach(n => n.classList.toggle('on', n.dataset.t === tab));
+  window.scrollTo(0, 0);
+}
+
+async function api(task, body) {
+  const r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task, lang, ...body }) });
+  const d = await r.json().catch(() => ({ error: r.status === 504 ? 'Timeout (504)' : 'HTTP ' + r.status }));
+  if (!r.ok || d.error) throw new Error(d.error || 'HTTP ' + r.status);
+  return d;
+}
+
+function bridgeMain(S) {
+  window.ANYPLAY = { speed: S.speed || 1, reduceMotion: !!S.reduceMotion, lang: S.lang || 'ko', best: S.best || {}, art: S.art || '' };
+  function send(m) { m.ap = 1; try { parent.postMessage(m, '*'); } catch (e) {} }
+  window.addEventListener('error', function (e) { send({ type: 'error', msg: String(e.message || 'error') + (e.lineno ? ' (line ' + e.lineno + ')' : '') }); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; send({ type: 'error', msg: 'Promise: ' + String(r && r.message || r) }); });
+  window.alert = function () {}; window.confirm = function () { return true; }; window.prompt = function () { return ''; };
+  var KC = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, ' ': 32, Enter: 13 };
+  var CD = { ArrowLeft: 'ArrowLeft', ArrowUp: 'ArrowUp', ArrowRight: 'ArrowRight', ArrowDown: 'ArrowDown', ' ': 'Space', Enter: 'Enter' };
+  function fire(t, k, rep) { var a = document.activeElement; var tg = a && a !== document.documentElement ? a : (document.body || document); tg.dispatchEvent(new KeyboardEvent(t, { key: k, code: CD[k], keyCode: KC[k], which: KC[k], repeat: !!rep, bubbles: true, cancelable: true })); }
+  var held = {};
+  function down(k) { if (held[k]) return; fire('keydown', k); held[k] = setInterval(function () { fire('keydown', k, true); }, 130); }
+  function up(k) { if (!held[k]) return; clearInterval(held[k]); delete held[k]; fire('keyup', k); }
+  function tap(k) { fire('keydown', k); setTimeout(function () { fire('keyup', k); }, 90); }
+  window.addEventListener('message', function (e) { var d = e.data || {}; if (!d.ap) return; if (d.type === 'down') down(d.key); if (d.type === 'up') up(d.key); if (d.type === 'tap') tap(d.key); if (d.type === 'settings') { window.ANYPLAY.speed = d.speed; window.ANYPLAY.reduceMotion = d.reduceMotion; } });
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function txt(el) { return (el && (el.innerText || el.textContent) || '').replace(/\s+/g, ' ').trim(); }
+  function snap() { return [].map.call(document.querySelectorAll('.u-stat b,.u-big,.k-chip,.u-say b,.u-goal,.u-story,.u-seg .on,.u-item.on,.u-btn small,.u-card h3,.desc small'), txt).join(' | ').slice(0, 320); }
+  function small(c) { var o = document.createElement('canvas'), w = 320, h = Math.round(c.height * w / c.width) || 560; o.width = w; o.height = h; o.getContext('2d').drawImage(c, 0, 0, w, h); return o.toDataURL('image/jpeg', .62); }
+  function shot(tag) {
+    try {
+      if (window.K3 && window.K3.renderer) { window.K3.onRender = function (c) { send({ type: 'shot', tag: tag, img: small(c) }); }; return; }
+      var cv = window.K && window.K.canvas;
+      if (cv && cv.style.display !== 'none' && cv.width) send({ type: 'shot', tag: tag, img: small(cv) });
+    } catch (e) {}
+  }
+  async function play() {
+    await wait(S.three ? 4000 : 900);
+    tap(' '); await wait(1200);
+    shot('start');
+    send({ type: 'log', msg: 'Start state: ' + snap() });
+    var ui = document.querySelector('.k-ui');
+    if (ui) {
+      var seen = {}, n = 0;
+      for (var round = 0; round < 2 && n < 18; round++) {
+        var btns = [].filter.call(document.querySelectorAll('.k-ui button,.k-ui [data-act]'), function (b) { return b.offsetParent && !b.disabled; });
+        for (var i = 0; i < btns.length && n < 18; i++) {
+          var b = btns[i], label = txt(b).slice(0, 30);
+          if (!label || seen[label + round] || !document.contains(b)) continue;
+          seen[label + round] = 1; n++;
+          var before = snap(); send({ type: 'log', msg: 'PRESS [' + label + ']' });
+          b.click(); await wait(450);
+          var after = snap(); send({ type: 'log', msg: before === after ? '  -> no visible change' : '  -> now: ' + after });
+        }
+      }
+    } else {
+      var keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '];
+      for (var j = 0; j < 26; j++) { var k = j % 4 === 3 ? ' ' : keys[Math.floor(Math.random() * 4)]; tap(k); await wait(170); }
+      shot('mid'); await wait(300);
+      send({ type: 'log', msg: 'After random play: ' + snap() });
+    }
+    tap(' '); await wait(400);
+    send({ type: 'done', nodes: document.body ? document.body.getElementsByTagName('*').length : 0, canvases: document.getElementsByTagName('canvas').length });
+  }
+  window.addEventListener('load', function () { send({ type: 'ready' }); if (S.autotest) play(); });
+}
+const BRIDGE = '(' + bridgeMain.toString() + ')(__S__);';
+
+const KIT = await fetch('kit.js').then(r => r.ok ? r.text() : '').catch(() => '');
+const KIT3D = await fetch('kit3d.js').then(r => r.ok ? r.text() : '').catch(() => '');
+const MAP3D = '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}<\/script>';
+
+const TPL = {};
+async function tpl(name, cfg) {
+  if (!TPL[name]) TPL[name] = await fetch('games/' + name + '.html').then(r => r.ok ? r.text() : '').catch(() => '');
+  if (!TPL[name]) return '';
+  return TPL[name].replace('<head>', '<head><script>window.GAME_CONFIG=' + JSON.stringify(cfg).replace(/</g, '\\u003c') + '<\/script>');
+}
+const race3d = cfg => tpl('race3d', cfg);
+
+function inject(code, opts) {
+  code = String(code || '').replace(/<script[^>]*\ssrc=["']https?:\/\/[^"']*["'][^>]*>\s*<\/script>/gi, '');
+  if (!KIT) toast('kit.js missing');
+  let b = '<script>' + BRIDGE.replace('__S__', JSON.stringify({ lang, ...opts })) + '<\/script><script>' + KIT + '<\/script>';
+  if (/\bK3\./.test(code) && !/importmap/.test(code)) b += '<script>window.K3={ready:new Promise(function(r){window.__k3ready=r})}<\/script>' + MAP3D + '<script type="module">' + KIT3D + '<\/script>';
+  if (/<head[^>]*>/i.test(code)) return code.replace(/<head[^>]*>/i, m => m + b);
+  if (/<html[^>]*>/i.test(code)) return code.replace(/<html[^>]*>/i, m => m + '<head>' + b + '</head>');
+  return b + code;
+}
+
+function runTest(code) {
+  return new Promise(resolve => {
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-scripts');
+    f.style.cssText = 'position:fixed;left:-10000px;top:0;width:360px;height:640px;border:0';
+    const errors = [], log = [], shots = [];
+    let done = false;
+    const onMsg = e => {
+      if (e.source !== f.contentWindow) return;
+      const d = e.data || {};
+      if (!d.ap) return;
+      if (d.type === 'error') errors.push(d.msg);
+      if (d.type === 'log' && log.length < 70) log.push(String(d.msg).slice(0, 360));
+      if (d.type === 'shot' && shots.length < 3 && typeof d.img === 'string') shots.push(d.img);
+      if (d.type === 'done') finish(d);
+    };
+    function finish(stats) {
+      if (done) return;
+      done = true;
+      window.removeEventListener('message', onMsg);
+      f.remove();
+      if (!stats) errors.push('The game did not finish loading and responding in time. It may be frozen, have an infinite loop, or a script error');
+      else if (stats.nodes < 3 && stats.canvases === 0) errors.push('Nothing was drawn on the screen');
+      const out = [...new Set(errors)].slice(0, 8); out.log = log; out.shots = shots; resolve(out);
+    }
+    window.addEventListener('message', onMsg);
+    f.srcdoc = inject(code, { autotest: true, speed: 1, reduceMotion: true, three: /\bK3\./.test(code) });
+    document.body.appendChild(f);
+    setTimeout(() => finish(null), /\bK3\./.test(code) ? 28000 : 22000);
+  });
+}
+
+function setStep(i, state, note) {
+  const li = $$('#steps li')[i];
+  if (li) li.className = state;
+  if (note !== undefined) $('#ldNote').textContent = note;
+}
+
+async function buildGame(plan, idea, id) {
+  $('#steps').innerHTML = t('steps').map((s, i) => `<li><span class="n">${i + 1}</span>${s}</li>`).join('');
+  $('#ldTitle').textContent = plan.title || t('ldMaking');
+  $('#ldNote').textContent = '';
+  $('#loader').classList.remove('hidden');
+  try {
+    setStep(0, 'done');
+    setStep(1, 'on', t('nWriting'));
+    const look = plan.look || {};
+    const color = /^#[0-9a-f]{6}$/i.test(plan.color || '') ? plan.color : null;
+    const extra = /요리|배달|손님|주문|가게|퍼즐|퀴즈|탐정|대화|스토리|퀘스트|수집|건설|키우|육성|경영|cook|deliver|order|customer|shop|puzzle|quiz|detective|story|quest|build|craft|farm|cocin|entreg|pedido|cliente|料理|配達|注文|客|パズル/i.test([plan.title, plan.oneLine, plan.hook, plan.loop, plan.goal, ...(plan.actions || []).map(a => a.effect)].join(' '));
+    const kind = extra ? '' : plan.template === 'run' ? 'run3d' : plan.template === 'race' ? 'race3d' : '';
+    const cfg = kind === 'run3d' ? { title: plan.title, sub: plan.oneLine, hero: look.hero || 'robot', sky: look.sky || 'sunset', ground: look.ground || 'grass', color: color || '#ff7a1a' }
+      : kind === 'race3d' ? { title: plan.title, sub: plan.oneLine, carColor: color || '#c4161c', sky: look.sky || 'sunset', goal: Math.max(1500, (plan.minutes || 3) * 1000) } : null;
+    let code = kind ? await tpl(kind, cfg) : '';
+    if (!code) code = (await api('build', { plan })).code;
+    setStep(1, 'done');
+    if (kind && code.includes('GAME_CONFIG')) {
+      [2, 3].forEach(i => setStep(i, 'done'));
+      setStep(4, 'done');
+      return finishGame(plan, idea, id, code, 10, kind, cfg);
+    }
+
+    setStep(2, 'on', t('nTesting'));
+    let errors = await runTest(code);
+    if (errors.length) {
+      setStep(2, 'on', t('nFound', errors.length));
+      const fixed = (await api('fix', { code, problems: errors })).code;
+      const again = await runTest(fixed);
+      if (again.length <= errors.length) { code = fixed; errors = again; }
+    }
+    setStep(2, errors.length ? 'fail' : 'done', errors.length ? t('nLeft') : '');
+
+    setStep(3, 'on', t('nJudging'));
+    let score = null;
+    try {
+      const j = await api('judge', { plan, code, log: (errors.log || []).join('\n'), shots: errors.shots || [] });
+      score = j.score;
+      if ((j.score < 8 || j.logic || j.visual) && j.problems?.length) {
+        setStep(3, 'on', t('nBelow', j.score));
+        const better = (await api('fix', { code, problems: j.problems })).code;
+        const check = await runTest(better);
+        if (check.length <= errors.length) { code = better; score = Math.max(j.score, 8); }
+      }
+      setStep(3, 'done', t('nScore', score));
+    } catch {
+      setStep(3, 'fail', t('nSkip'));
+    }
+
+    setStep(4, 'on', t('nCover'));
+    try { const c = await api('cover', { plan }); if (c.svg) { covers[id || '_new'] = c.svg; } } catch {}
+    return finishGame(plan, idea, id, code, score);
+  } catch (e) {
+    $('#ldNote').textContent = t('nFail') + e.message;
+    await new Promise(r => setTimeout(r, 2500));
+    throw e;
+  } finally {
+    $('#loader').classList.add('hidden');
+  }
+}
+
+function finishGame(plan, idea, id, code, score, template, cfg) {
+    const g = {
+      id: id || 'g-' + Date.now().toString(36),
+      title: plan.title, oneLine: plan.oneLine, genre: gkey(plan.genre),
+      icon: GENRE_ICON[gkey(plan.genre)], pal: id ? (SEEDS.find(s => s.id === id)?.pal ?? 0) : Math.floor(Math.random() * PALETTE.length),
+      tags: ['head', 'touch'], plays: 0, plan, idea, code, score, template: template || null, cfg: cfg || null, createdAt: Date.now()
+    };
+    if (id) Object.assign(g, SEEDS.find(s => s.id === id) || {}, { title: plan.title, oneLine: plan.oneLine, plan, code, score, template: template || null, cfg: cfg || null });
+    if (covers._new) { covers[g.id] = covers._new; delete covers._new; }
+    save('ap-covers', covers);
+    games = [g, ...games.filter(x => x.id !== g.id)];
+    save('ap-games', games);
+    requestArt(g);
+    setStep(4, 'done');
+    renderAll();
+    return g;
+}
+
+function shrink(src, w, h, q) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); const r = im.width / im.height; const H = h || Math.round(w / r);
+      c.width = w; c.height = H; const s = Math.max(w / im.width, H / im.height); const dw = im.width * s, dh = im.height * s;
+      c.getContext('2d').drawImage(im, (w - dw) / 2, (H - dh) / 2.6, dw, dh);
+      res(c.toDataURL('image/jpeg', q || .8));
+    };
+    im.onerror = rej; im.src = src;
+  });
+}
+const artBusy = {};
+async function requestArt(g) {
+  if (!g || arts[g.id] || artBusy[g.id]) return;
+  artBusy[g.id] = true;
+  try {
+    const plan = g.plan || { title: g.title, oneLine: g.oneLine, engine: g.template ? '3d' : 'ui', goal: g.idea || '' };
+    const { img } = await api('art', { plan });
+    if (!img) return;
+    arts[g.id] = await shrink(img, 540, 720, .82);
+    covers[g.id] = await shrink(img, 420, 560, .84);
+    try { save('ap-art4', arts); } catch {}
+    save('ap-covers', covers); renderAll();
+  } catch {} finally { artBusy[g.id] = false; }
+}
+
+function openSheet(html) {
+  $('#sheet').innerHTML = html;
+  $('#sheetBg').classList.remove('hidden');
+}
+function closeSheet() { $('#sheetBg').classList.add('hidden'); }
+
+function planHtml(plan) {
+  const keyName = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: t('space'), ' ': t('space') };
+  const chip = (k, label) => `<button class="chip ${profile[k] ? 'on' : ''}" data-pk="${k}">${label}</button>`;
+  return `<h3>${esc(plan.title)}</h3><p class="d">${esc(plan.oneLine)}</p>
+  <p class="lbl">${t('win')}</p><p class="t" style="font-weight:500">${esc(plan.goal)}</p>
+  <p class="lbl">${t('rules')}</p><ul>${(plan.rules || []).map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+  <p class="lbl">${t('controls')}</p>${(plan.controls || []).map(c => `<div class="ctl"><span class="key">${keyName[c.key] || esc(c.key)}</span>${esc(c.action)}</div>`).join('')}
+  <p class="lbl">${t('myWay')}</p>${chip('head', t('chipHead'))}${chip('mouth', t('chipMouth'))}${chip('blink', t('chipBlink'))}${chip('reduceMotion', t('chipMotion'))}
+  <p class="d">${t('minutes', esc(plan.minutes || 3))}</p>
+  <div class="two"><button class="b bg" id="rePlan">${icon('refresh')}${t('replan')}</button><button class="b bo" id="doBuild">${t('build')}</button></div>`;
+}
+
+async function startCreate(idea, id) {
+  idea = (idea || '').trim();
+  if (!idea) { toast(t('needIdea')); $('#idea').focus(); return; }
+  openSheet(`<h3>${t('planning')}</h3><p class="d">${t('planningD')}</p>`);
+  let plan;
+  try { plan = (await api('plan', { idea, profile: profileWords() })).plan; }
+  catch (e) { openSheet(`<h3>${t('planFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`); return; }
+  openSheet(planHtml(plan));
+  $('#rePlan').onclick = () => startCreate(idea, id);
+  $('#doBuild').onclick = async () => {
+    closeSheet();
+    try { const g = await buildGame(plan, idea, id); $('#idea').value = ''; openGame(g); }
+    catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
+  };
+  $$('#sheet [data-pk]').forEach(c => c.onclick = () => { profile[c.dataset.pk] = !profile[c.dataset.pk]; save('ap-profile', profile); c.classList.toggle('on', profile[c.dataset.pk]); });
+}
+
+let face = null;
+let appNav = false, navEl = null, navRep = null;
+const shown = id => !$(id).classList.contains('hidden');
+function sendKey(type, key) {
+  if (type === 'menu') return onMenu();
+  if (current && !appNav && !shown('#sheetBg') && !shown('#auth')) return $('#frame').contentWindow?.postMessage({ ap: 1, type, key }, '*');
+  nav(type, key);
+}
+function onMenu() {
+  if (shown('#auth')) return closeAuth();
+  if (shown('#sheetBg')) return closeSheet();
+  if (!current) return;
+  appNav = !appNav;
+  if (appNav) { navSet($('#pBack')); toast(t('hfGameMenu')); }
+  else { navClear(); $('#frame').focus(); toast(t('hfBackGame')); }
+}
+const NAV_SEL = 'button, [data-play], #quick, textarea, input, select';
+function navScope() {
+  if (shown('#auth')) return $('#auth');
+  if (shown('#sheetBg')) return $('#sheet');
+  if (current) return $('#player .pbar');
+  return $('.app');
+}
+function navItems() {
+  const all = [...navScope().querySelectorAll(NAV_SEL)].filter(el => {
+    if (el.disabled || el.offsetParent === null) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden';
+  });
+  return all.filter(el => !all.some(o => o !== el && o.matches('[data-play]') && o.contains(el)));
+}
+function navClear() { if (navEl) navEl.classList.remove('hf-focus'); navEl = null; }
+function navSet(el) {
+  if (!el) return;
+  navClear();
+  navEl = el;
+  el.classList.add('hf-focus');
+  if (!el.matches('button, textarea, input, select') && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+  try { el.focus({ preventScroll: true }); } catch {}
+  el.scrollIntoView({ block: 'center', inline: 'center', behavior: profile.reduceMotion ? 'auto' : 'smooth' });
+}
+function navStep(key) {
+  const items = navItems();
+  if (!items.length) return;
+  if (!navEl || !items.includes(navEl)) return navSet(items[0]);
+  if (navEl.matches('input[type=range]') && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    key === 'ArrowLeft' ? navEl.stepDown() : navEl.stepUp();
+    navEl.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  const a = navEl.getBoundingClientRect();
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  const dx0 = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
+  const dy0 = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+  let best = null, bs = Infinity;
+  for (const el of items) {
+    if (el === navEl) continue;
+    const r = el.getBoundingClientRect();
+    const dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay;
+    if (dx * dx0 + dy * dy0 < 6) continue;
+    if (dx0 && Math.abs(dy) > Math.max(a.height, r.height) * 0.75) continue;
+    const gap = dx0 > 0 ? r.left - a.right : dx0 < 0 ? a.left - r.right : dy0 > 0 ? r.top - a.bottom : a.top - r.bottom;
+    const side = dx0 ? Math.max(0, r.top - a.bottom, a.top - r.bottom) : Math.max(0, r.left - a.right, a.left - r.right);
+    const sc = Math.max(0, gap) + side * 2.2 + Math.abs(dx0 ? dy : dx) * 0.05;
+    if (sc < bs) { bs = sc; best = el; }
+  }
+  if (best) navSet(best);
+  else if (dy0) window.scrollBy({ top: dy0 * 320, behavior: 'smooth' });
+}
+function navSelect() {
+  const items = navItems();
+  if (!navEl || !items.includes(navEl)) return navSet(items[0]);
+  const el = navEl;
+  if (el.id === 'idea') return openIdeas();
+  if (el.matches('input[type=checkbox]')) { el.checked = !el.checked; el.dispatchEvent(new Event('change', { bubbles: true })); return; }
+  if (el.matches('input[type=range]')) { if (Number(el.value) >= Number(el.max)) el.value = el.min; else el.stepUp(); el.dispatchEvent(new Event('input', { bubbles: true })); return; }
+  if (el.matches('textarea, input')) { el.focus(); return toast(t('hfType')); }
+  if (el.dataset.prov === 'google' && profile.handsFree) toast(t('hfLogin'));
+  el.click();
+  setTimeout(() => { if (!navItems().includes(navEl)) { navClear(); navSet(navItems()[0]); } }, 400);
+}
+function nav(type, key) {
+  if (type === 'up') { if (navRep && navRep.key === key) { clearInterval(navRep.id); navRep = null; } return; }
+  if (key === ' ' || key === 'Space' || key === 'Enter') return navSelect();
+  if (!/^Arrow/.test(key)) return;
+  navStep(key);
+  if (type === 'down') { if (navRep) clearInterval(navRep.id); navRep = { key, id: setInterval(() => navStep(key), 750) }; }
+}
+function openIdeas() {
+  openSheet(`<h3>${t('hfIdeasT')}</h3><p class="d">${t('hfIdeasD')}</p><div class="hf-ideas">${t('hfIdeas').map(x => `<button class="b bg full" data-hfidea="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
+  setTimeout(() => navSet(navItems()[0]), 50);
+}
+async function setHandsFree(on) {
+  profile.handsFree = on;
+  if (on && !profile.head) profile.head = true;
+  if (on && !profile.mouth && !profile.blink) profile.mouth = true;
+  save('ap-profile', profile);
+  renderMe();
+  if (on) {
+    await toggleFace(true);
+    if (face?.on) { toast(t('hfOn')); navSet(navItems()[0]); }
+  } else {
+    if (!current) toggleFace(false);
+    navClear();
+    toast(t('hfOff'));
+  }
+}
+
+async function toggleFace(force) {
+  const on = force ?? !face?.on;
+  if (on && face?.on) return;
+  if (!on) {
+    face?.stop();
+    $('#cam').classList.add('hidden');
+    $('#pFace').classList.remove('active');
+    return;
+  }
+  if (!profile.head && !profile.mouth && !profile.blink) { toast(t('camNeed')); return; }
+  $('#cam').classList.remove('hidden');
+  $('#pFace').classList.add('active');
+  face = face || new FaceControl(sendKey, s => { $('#camText').textContent = s.text; });
+  try { await face.start($('#camVideo'), profile); }
+  catch (e) {
+    toast(t('camFail') + (e.name === 'NotAllowedError' ? t('camPerm') : e.message));
+    toggleFace(false);
+  }
+}
+
+function openGame(g) {
+  if (!g?.code) return;
+  current = g;
+  plays[g.id] = (plays[g.id] || 0) + 1;
+  save('ap-plays', plays);
+  $('#pTitle').textContent = g.title;
+  $('#player').classList.remove('hidden');
+  $('#frame').srcdoc = inject(g.code, { speed: profile.speed, reduceMotion: profile.reduceMotion, best: bests[g.id] || {}, art: arts[g.id] || '' });
+  if (!arts[g.id]) requestArt(g);
+  if (profile.head || profile.mouth || profile.blink) toggleFace(true);
+  setTimeout(() => $('#frame').focus(), 300);
+}
+
+function closeGame() {
+  appNav = false;
+  navClear();
+  if (!profile.handsFree) toggleFace(false);
+  if (vOn) toggleVoice(false);
+  $('#player').classList.add('hidden');
+  $('#frame').srcdoc = '';
+  current = null;
+  renderAll();
+}
+
+async function playById(id) {
+  const g = allGames().find(x => x.id === id);
+  if (!g) return;
+  if (g.code) return openGame(games.find(x => x.id === id) || g);
+  const SEED_TPL = { 'seed-stock': 'stock', 'seed-idol': 'idol', 'seed-tteok': 'tteok' };
+  if (SEED_TPL[id]) {
+    const cfg = { title: g.title, sub: g.oneLine };
+    const code = await tpl(SEED_TPL[id], cfg);
+    if (code) {
+      const s = { ...SEEDS.find(x => x.id === id), title: g.title, oneLine: g.oneLine, code, template: null, cfg: null, plays: 0, createdAt: Date.now() };
+      games = [s, ...games.filter(x => x.id !== id)];
+      save('ap-games', games);
+      return openGame(s);
+    }
+  }
+  if (id === 'seed-race') {
+    const cfg = { title: g.title, sub: g.oneLine };
+    const code = await race3d(cfg);
+    if (code) {
+      const s = { ...SEEDS.find(x => x.id === id), title: g.title, oneLine: g.oneLine, code, template: 'race3d', cfg, plays: 0, createdAt: Date.now() };
+      games = [s, ...games.filter(x => x.id !== id)];
+      save('ap-games', games);
+      return openGame(s);
+    }
+  }
+  startCreate(g.idea, g.id);
+}
+
+function settingsHtml() {
+  const row = (k, label) => `<label class="set-row"><span>${label}</span><input type="checkbox" data-sk="${k}" ${profile[k] ? 'checked' : ''}></label>`;
+  return `<h3>${t('setT')}</h3><p class="d">${t('setD')}</p>
+  ${row('head', t('sHead'))}
+  ${row('mouth', t('sMouth'))}
+  ${row('blink', t('sBlink'))}
+  ${row('mirror', t('sMirror'))}
+  ${row('flipV', t('sFlip'))}
+  ${row('reduceMotion', t('sMotion'))}
+  <label class="set-row"><span>${t('sSens')} <b id="sensV">${profile.sens.toFixed(1)}</b></span><input type="range" min="0.5" max="2" step="0.1" value="${profile.sens}" data-sr="sens"></label>
+  <label class="set-row"><span>${t('sSpeed')} <b id="speedV">${profile.speed.toFixed(1)}</b></span><input type="range" min="0.5" max="1.5" step="0.1" value="${profile.speed}" data-sr="speed"></label>
+  <div class="two"><button class="b bo" data-close>${t('saveBtn')}</button></div>`;
+}
+
+function openSettings() {
+  openSheet(settingsHtml());
+  $$('#sheet [data-sk]').forEach(c => c.onchange = () => { profile[c.dataset.sk] = c.checked; save('ap-profile', profile); renderFind(); });
+  $$('#sheet [data-sr]').forEach(r => r.oninput = () => {
+    profile[r.dataset.sr] = Number(r.value);
+    $('#' + r.dataset.sr + 'V').textContent = Number(r.value).toFixed(1);
+    save('ap-profile', profile);
+    $('#frame').contentWindow?.postMessage({ ap: 1, type: 'settings', speed: profile.speed, reduceMotion: profile.reduceMotion }, '*');
+  });
+}
+
+const VOICE = [
+  [/왼쪽|왼|left|izquierda|左/i, 'ArrowLeft'], [/오른쪽|오른|right|derecha|右/i, 'ArrowRight'],
+  [/위로|위|up|arriba|上/i, 'ArrowUp'], [/아래로|아래|밑|down|abajo|下/i, 'ArrowDown'],
+  [/선택|확인|눌러|점프|시작|사기|팔기|내기|다음|좋아|스페이스|ok|okay|select|jump|go|start|yes|next|elegir|saltar|sí|empezar|決定|ジャンプ|スタート|次/i, ' ']
+];
+let vrec = null, vOn = false;
+function voiceCmd(text) {
+  const words = String(text).toLowerCase().split(/[\s,.!?]+/).filter(Boolean);
+  const keys = [];
+  words.forEach(w => { const m = VOICE.find(([re]) => re.test(w)); if (m) keys.push(m[1]); });
+  keys.slice(0, 6).forEach((k, i) => setTimeout(() => sendKey('tap', k), i * 260));
+  if (keys.length) toast('♪ ' + text);
+}
+async function toggleVoice(force) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const on = force ?? !vOn;
+  if (!on) { vOn = false; try { vrec?.stop(); } catch {} vrec = null; $('#pVoice').classList.remove('on'); if (force === undefined) toast(t('voiceOff')); return; }
+  if (!SR) { toast(t('micNo')); return; }
+  if (!micOk) { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(x => x.stop()); micOk = true; } catch { toast(t('micPerm')); return; } }
+  vOn = true; $('#pVoice').classList.add('on'); toast(t('voiceOn'));
+  const start = () => {
+    if (!vOn) return;
+    vrec = new SR(); vrec.lang = SPEECH[lang] || 'ko-KR'; vrec.continuous = true; vrec.interimResults = false;
+    vrec.onresult = e => { const r = e.results[e.results.length - 1]; if (r.isFinal) voiceCmd(r[0].transcript); };
+    vrec.onend = () => { if (vOn) setTimeout(start, 200); };
+    vrec.onerror = e => { if (e.error === 'not-allowed') { vOn = false; $('#pVoice').classList.remove('on'); toast(t('micPerm')); } };
+    try { vrec.start(); } catch {}
+  };
   start();
+}
+
+function openRemix() {
+  if (!current) return;
+  openSheet(`<h3>${t('remixT')}</h3><p class="d">${t('remixD')}</p>
+  <div class="chips">${t('remixChips').map(c => `<button class="chip rchip">${esc(c)}</button>`).join('')}</div>
+  <textarea id="remixText" placeholder="${esc(t('remixPh'))}"></textarea>
+  <p class="d" id="remixHint"></p>
+  <div class="rrow"><button class="ib" id="remixMic" aria-label="${esc(t('micAria'))}">${icon('mic')}</button><button class="b bo" id="remixGo">${icon('wand')}${t('remixGo')}</button></div>`);
+  $$('#sheet .rchip').forEach(c => c.onclick = () => doRemix(c.textContent));
+  $('#remixGo').onclick = () => doRemix($('#remixText').value);
+  $('#remixMic').onclick = () => toggleMic('#remixText', '#remixHint', '#remixMic');
+  setTimeout(() => $('#remixText')?.focus(), 100);
+}
+
+let remixing = false;
+async function doRemix(text) {
+  text = (text || '').trim();
+  if (!text || !current || remixing) return;
+  remixing = true;
+  const g = games.find(x => x.id === current.id) || current;
+  openSheet(`<h3>${t('remixing')}</h3><p class="d">"${esc(text)}"</p>`);
+  try {
+    let code, cfg = g.cfg;
+    if (g.template) {
+      cfg = { ...(g.cfg || {}), ...((await api('remix', { template: g.template, cfg: g.cfg || {}, idea: text })).cfg || {}) };
+      if (g.template === 'race3d' && cfg.hero && cfg.hero !== 'car') { g.template = 'run3d'; cfg.color = cfg.color || cfg.carColor; }
+      code = await tpl(g.template, cfg);
+    } else {
+      code = (await api('fix', { code: g.code, problems: ['User request, apply it fully while keeping everything else working: ' + text] })).code;
+    }
+    if (!code) throw new Error('empty');
+    const ng = { ...g, code, cfg, template: g.template, title: (cfg && cfg.title) || g.title, oneLine: (cfg && cfg.sub) || g.oneLine, remixes: (g.remixes || 0) + 1 };
+    games = [ng, ...games.filter(x => x.id !== g.id)];
+    save('ap-games', games);
+    closeSheet(); toast(t('remixDone'));
+    current = null; openGame(ng);
+  } catch (e) {
+    openSheet(`<h3>${t('remixFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
+  } finally { remixing = false; }
+}
+
+function openAuth() { go('me'); $('#auth').classList.remove('hidden'); fbInit(); }
+function closeAuth() { $('#auth').classList.add('hidden'); }
+
+const FBV = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let fb = null;
+async function fbInit() {
+  if (fb || !FIREBASE) return fb;
+  try {
+    const { initializeApp } = await import(FBV + 'firebase-app.js');
+    const A = await import(FBV + 'firebase-auth.js');
+    const auth = A.getAuth(initializeApp(FIREBASE));
+    try { await A.setPersistence(auth, A.browserLocalPersistence); } catch {}
+    fb = { A, auth };
+    A.onAuthStateChanged(auth, u => {
+      if (u) {
+        profile.user = { uid: u.uid, name: u.displayName || (u.email || '').split('@')[0] || t('player'), email: u.email || '', photo: u.photoURL || '', provider: (u.providerData[0] || {}).providerId || 'password' };
+        save('ap-profile', profile); renderAll();
+        if (!u.displayName) askNick();
+      } else if (profile.user) { profile.user = null; save('ap-profile', profile); renderAll(); }
+    });
+    A.getRedirectResult(auth).catch(() => {});
+  } catch (e) { fb = null; toast(t('authErr') + (e.message || '')); }
+  return fb;
+}
+function authMsg(e) {
+  const c = (e && e.code) || '';
+  if (/popup-closed|cancelled-popup/.test(c)) return '';
+  if (/wrong-password|invalid-credential|invalid-login/.test(c)) return t('authWrong');
+  if (/email-already-in-use/.test(c)) return t('authWrong');
+  if (/weak-password/.test(c)) return t('authWeak');
+  if (/invalid-email/.test(c)) return t('authEmailBad');
+  if (/unauthorized-domain/.test(c)) return t('authDomain');
+  if (/network/.test(c)) return t('authNet');
+  return t('authErr') + c.replace('auth/', '');
+}
+async function loginWith(prov) {
+  if (!FIREBASE) { toast(t('authNotReady')); return; }
+  const f = await fbInit(); if (!f) return;
+  if (prov === 'google') {
+    const p = new f.A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+    try { await f.A.signInWithPopup(f.auth, p); closeAuth(); toast(t('welcome', pname())); }
+    catch (e) {
+      if (/popup-blocked|operation-not-supported/.test(e.code || '')) { try { await f.A.signInWithRedirect(f.auth, p); } catch (e2) { toast(authMsg(e2)); } return; }
+      const m = authMsg(e); if (m) toast(m);
+    }
+    return;
+  }
+  if (prov === 'email') return emailSheet();
+}
+function emailSheet() {
+  closeAuth();
+  openSheet(`<h3>${t('emailGo')}</h3><p class="d">${t('emailD')}</p>
+  <input id="em" type="email" autocomplete="email" placeholder="email@example.com" class="fld">
+  <input id="pw" type="password" autocomplete="current-password" placeholder="${esc(t('pwPh'))}" class="fld">
+  <p class="d" id="emErr" style="color:#ff8a8a;min-height:20px"></p>
+  <div class="two"><button class="b bg" id="emNew">${t('signUp')}</button><button class="b bo" id="emGo">${t('signIn')}</button></div>`);
+  const run = async create => {
+    const em = $('#em').value.trim(), pw = $('#pw').value;
+    $('#emErr').textContent = '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $('#emErr').textContent = t('authEmailBad'); return; }
+    if (pw.length < 6) { $('#emErr').textContent = t('authWeak'); return; }
+    const f = await fbInit(); if (!f) return;
+    try {
+      if (create) await f.A.createUserWithEmailAndPassword(f.auth, em, pw);
+      else await f.A.signInWithEmailAndPassword(f.auth, em, pw);
+      closeSheet(); if (f.auth.currentUser?.displayName) toast(t('welcome', pname()));
+    } catch (e) { $('#emErr').textContent = authMsg(e) || t('authErr'); }
+  };
+  $('#emGo').onclick = () => run(false);
+  $('#emNew').onclick = () => run(true);
+  setTimeout(() => $('#em').focus(), 100);
+}
+function askNick() {
+  openSheet(`<h3>${t('nickT')}</h3><input id="nick" maxlength="12" placeholder="${esc(t('nickPh'))}" class="fld"><div class="two"><button class="b bo" id="nickGo">${t('startBtn')}</button></div>`);
+  const go2 = async () => {
+    const n = ($('#nick').value || '').trim(); if (n.length < 2) { $('#nick').focus(); return; }
+    if (fb && fb.auth.currentUser) { try { await fb.A.updateProfile(fb.auth.currentUser, { displayName: n.slice(0, 12) }); } catch {} }
+    if (profile.user) profile.user.name = n.slice(0, 12);
+    save('ap-profile', profile); closeSheet(); renderAll(); toast(t('welcome', n));
+  };
+  $('#nickGo').onclick = go2;
+  $('#nick').onkeydown = e => { if (e.key === 'Enter') go2(); };
+  setTimeout(() => $('#nick').focus(), 100);
+}
+
+function openInvite() {
+  const msg = encodeURIComponent(t('inviteText') + ' ' + location.origin);
+  openSheet(`<h3>${t('inviteTitle')}</h3><p class="d">${t('inviteD')}</p>
+  ${navigator.share ? `<button class="menu-item" id="doShare"><span>${icon('link')}${t('inviteShare')}</span>${icon('chevron')}</button>` : ''}
+  <a class="menu-item" href="sms:?&body=${msg}"><span>${icon('doc')}${t('inviteSms')}</span>${icon('chevron')}</a>
+  <button class="menu-item" id="doCopy"><span>${icon('link')}${t('inviteCopy')}</span>${icon('chevron')}</button>
+  <div class="two"><button class="b bg" data-close>${t('close')}</button></div>`);
+}
+
+function openLang() {
+  openSheet(`<h3>${t('langT')}</h3>${LANGS.map(([k, n]) => `<button class="menu-item" data-lang="${k}"><span>${n}</span>${k === lang ? icon('check') : ''}</button>`).join('')}`);
+}
+
+let rec = null;
+let micOk = false;
+async function toggleMic(target = '#idea', hintSel = '#micHint', btnSel = '#micBtn') {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast(t('micNo')); return; }
+  if (rec) { rec.stop(); return; }
+  if (!micOk) {
+    try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(x => x.stop()); micOk = true; }
+    catch { toast(t('micPerm')); return; }
+  }
+  rec = new SR();
+  rec.lang = SPEECH[lang] || 'ko-KR';
+  rec.interimResults = true;
+  rec.continuous = false;
+  const base = $(target).value ? $(target).value + ' ' : '';
+  rec.onresult = e => { $(target).value = base + [...e.results].map(r => r[0].transcript).join(''); };
+  rec.onstart = () => { $(btnSel)?.classList.add('rec'); if ($(hintSel)) $(hintSel).textContent = t('listening'); };
+  rec.onend = () => { $(btnSel)?.classList.remove('rec'); if ($(hintSel)) $(hintSel).textContent = ''; rec = null; if (target === '#remixText' && $(target).value.trim()) doRemix($(target).value); };
+  rec.onerror = e => toast(e.error === 'not-allowed' ? t('micPerm') : e.error === 'no-speech' ? t('noSpeech') : t('micErr') + e.error);
+  rec.start();
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button, [data-play], #quick');
+  if (!b) return;
+  if (b.dataset.t) return go(b.dataset.t);
+  if (b.dataset.g) { genre = b.dataset.g; return renderHome(); }
+  if (b.dataset.play) return playById(b.dataset.play);
+  if (b.hasAttribute('data-close')) return closeSheet();
+  if (b.classList.contains('soon') || b.id === 'quick' || b.id === 'roomMake' || b.id === 'roomCode') return toast(t('roomSoon'));
+  if (b.id === 'login' || b.id === 'login2' || b.id === 'login3') return openAuth();
+  if (b.id === 'authClose') return closeAuth();
+  if (b.dataset.prov) return loginWith(b.dataset.prov);
+  if (b.id === 'logoutBtn') { if (fb) { try { await fb.A.signOut(fb.auth); } catch {} } profile.user = null; save('ap-profile', profile); renderAll(); return toast(t('loggedOut')); }
+  if (b.id === 'invite' || b.id === 'shareProfile') { if (isGuest()) { toast(t('needLogin')); return go('me'); } return openInvite(); }
+  if (b.id === 'openLang') return openLang();
+  if (b.dataset.lang) { lang = b.dataset.lang; save('ap-lang', lang); closeSheet(); return renderAll(); }
+  if (b.id === 'doShare') { try { await navigator.share({ title: 'Nod', text: t('inviteText'), url: location.origin }); } catch {} return; }
+  if (b.id === 'doCopy') { try { await navigator.clipboard.writeText(t('inviteText') + ' ' + location.origin); toast(t('copied')); } catch { toast(location.origin); } return; }
+  if (b.id === 'focusIdea') return $('#idea').focus();
+  if (b.id === 'sendBtn') return startCreate($('#idea').value);
+  if (b.id === 'micBtn') return toggleMic();
+  if (b.id === 'openSettings') return openSettings();
+  if (b.id === 'hfBtn') return setHandsFree(!profile.handsFree);
+  if (b.dataset.hfidea) { closeSheet(); $('#idea').value = b.dataset.hfidea; return startCreate(b.dataset.hfidea); }
+  if (b.id === 'openMine') return go('make');
+  if (b.id === 'editName' && isGuest()) return openAuth();
+  if (b.id === 'editName') {
+    const n = window.prompt(t('nameAsk'), pname());
+    if (n && n.trim()) { profile.user.name = n.trim().slice(0, 12); if (fb && fb.auth.currentUser) fb.A.updateProfile(fb.auth.currentUser, { displayName: profile.user.name }).catch(() => {}); save('ap-profile', profile); renderMe(); }
+    return;
+  }
+  if (b.id === 'pBack') return closeGame();
+  if (b.id === 'pFace') return toggleFace();
+  if (b.id === 'pVoice') return toggleVoice();
+  if (b.id === 'pRemix') return openRemix();
+  if (b.id === 'camRe') return face?.recalibrate();
+  if (b.id === 'pSave' && current) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([inject(current.code, { speed: profile.speed, reduceMotion: profile.reduceMotion })], { type: 'text/html' }));
+    a.download = (current.title || 'game').replace(/[\\/:*?"<>|\s]+/g, '-') + '.html';
+    a.click();
+    return;
+  }
+  if (b.id === 'pCode' && current) {
+    openSheet(`<h3>${t('exT')}</h3><p class="d">${t('exLoading')}</p>`);
+    try { const { text } = await api('explain', { code: current.code }); openSheet(`<h3>${t('exT')}</h3><div class="explain">${esc(text)}</div><div class="two"><button class="b bo" data-close>${t('close')}</button></div>`); }
+    catch (err) { openSheet(`<h3>${t('exFail')}</h3><p class="d">${esc(err.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`); }
+  }
 });
 
-로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
-- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
-- 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
-- 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
-- 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
-- 출력하기 전에 머릿속으로 모든 버튼/키를 한 번씩 눌러 보며 값이 맞게 바뀌는지 확인한다.
-- 화려함보다 정확하게 동작하는 것이 먼저다.
-재미 4원칙 (반드시 지킨다):
-1. 깔끔함: 한 화면에 보이는 정보는 5개 이하. 글자끼리 겹치지 않게 충분한 여백을 둔다. 점수판(위 70px)과 버튼(아래 110px) 영역을 피한다.
-2. 재미: 시작 10초 안에 첫 보상이 나온다. 연속으로 잘하면 콤보 보너스(x2, x3)를 주고 K.fx.pop으로 크게 보여준다. 아슬아슬하게 피하면 보너스.
-3. 또 하고 싶음: 한 판은 1~3분. 끝나면 바로 다시 할 수 있다. 결과 화면에는 반드시 best: K.best(score)를 넣는다. 갈수록 조금씩 어려워진다.
-4. 못 잊음: 이 게임만의 특별한 한 가지(피버 타임, 마지막 보스, 큰 역전 순간 같은 클라이맥스)를 꼭 넣는다.
-품질 규칙:
-- 진짜 3D 모델(K3.model)을 주인공이나 중요한 물건에 꼭 쓴다. 상자 하나로 주인공을 만들면 실패다.
-- 배경을 꽉 채운다: 나무, 바위, 구름, 빌딩, 가로등 등을 많이 배치하고 움직인다.
-- 점수를 얻으면 K3.burst + K.fx.pop + K.sfx. 부딪히면 K3.shake 또는 K3.debris + K.sfx.hit.
-- 처음 10초 안에 재미있고 점점 어려워진다. 빠른 연타나 아주 짧은 타이밍은 금지.
-- 색만으로 구분하지 않는다(모양이 다르게). 화면 글은 모두 '출력 언어'.
-- 이모지(그림 문자)는 화면 글, 점수판, 버튼, 그림 어디에도 절대 쓰지 않는다. 아이콘이 필요하면 K.draw 도구나 도형으로 그린다.`;
+window.addEventListener('message', e => {
+  const d = e.data || {};
+  if (!d.ap || !current || e.source !== $('#frame').contentWindow) return;
+  if (d.type === 'cover' && arts[current.id]) return;
+  if (d.type === 'best' && typeof d.id === 'string' && typeof d.v === 'number') { bests[current.id] = { ...(bests[current.id] || {}), [d.id]: d.v }; save('ap-best', bests); return; }
+  if (d.type !== 'cover') return;
+  if (typeof d.img === 'string' && d.img.startsWith('data:image/jpeg') && d.img.length < 200000) { covers[current.id] = d.img; save('ap-covers', covers); }
+});
 
-const REMIX_SYS = `너는 게임 설정 편집기야. 지금 게임 설정 JSON과 사용자의 요청을 받아, 요청대로 바꾼 새 설정 JSON 하나만 출력한다.
-바꿀 수 있는 키와 값:
-- title: 게임 제목 (출력 언어, 짧게), sub: 한 줄 설명 (출력 언어)
-- sky: 'sunset' | 'day' | 'night'
-- ground: 'grass' | 'sand' | 'snow' | 'city' (run 게임만)
-- hero: 'robot' | 'soldier' | 'horse' | 'car' (사람이나 동물이 달리게 해 달라고 하면 race 게임이어도 hero를 넣는다. 그러면 달리기 게임으로 바뀐다)
-- speed: 0.6 ~ 1.6 (run 게임만, 1이 보통)
-- color: 강조색 '#RRGGBB', carColor: 차 색 '#RRGGBB' (race 게임만), coinColor: 코인 색, wall: 장애물 색
-- traffic: 0.5 ~ 2 (race 게임만, 차 많기), top: 150 ~ 320 (race 게임만, 최고 속도), goal: 1000 ~ 8000 (race 게임만, 목표 거리 m), lives: 1 ~ 5 (race 게임만)
-요청과 관계없는 값은 그대로 둔다. 요청이 제목이나 분위기를 바꾸면 title과 sub도 어울리게 바꾼다.
-반드시 JSON만 출력한다.`;
+$('#sheetBg').addEventListener('click', e => { if (e.target.id === 'sheetBg') closeSheet(); });
+$('#idea').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); startCreate($('#idea').value); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#auth').classList.contains('hidden')) return closeAuth(); if (e.target && e.target.id === 'remixText' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doRemix(e.target.value); return; } if (e.key === 'Escape') { if (!$('#sheetBg').classList.contains('hidden')) closeSheet(); else if (current) closeGame(); } });
 
-const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서와 HTML 게임 코드를 보고 10점 만점으로 채점한다. 앱 화면형(K.ui) 게임이면 진짜 앱처럼 보이는지, coach 안내, 다음 목표, 캐릭터 대사, 잠긴 탭 해제가 있는지 본다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 3D 게임이면 K3.model 진짜 3D 모델을 썼는지, 배경이 꽉 찼는지, K3.ready.then 안에 코드가 있는지, import를 쓰지 않았는지도 본다.
-기준: K.screen으로 시작 화면과 결과 화면을 만들었는가, K.buttons로 기획서의 키마다 버튼을 만들었는가, 주인공과 물건을 K.draw 도구로 예쁘게 그렸는가(맨 사각형이나 맨 원이면 크게 감점), 배경이 꽉 차고 살아 있는가, 점수를 얻을 때 효과와 소리가 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 색만으로 구분하지 않는가, 글자 18px 이상인가, dt로 움직이는가, 버그나 멈출 위험이 없는가, 외부 스크립트나 Phaser를 쓰지 않았는가, 화면 글이 출력 언어인가, 이모지를 하나라도 썼는가(쓰면 크게 감점).
-플레이 기록이 함께 오면 가장 먼저 본다. 기록은 AI 테스터가 실제로 버튼을 눌러 본 결과다.
-- PRESS [버튼] 다음 줄의 변화와 자막이 버튼 이름, 기획서 actions와 맞는지 하나씩 확인한다.
-- 버튼 이름과 다른 메시지, 바뀌어야 할 값이 안 바뀜, 이상한 숫자(음수, NaN, undefined), 아무 반응 없는 버튼, 시작 화면에서 넘어가지 않음은 모두 로직 버그다.
-- 로직 버그가 하나라도 있으면 logic을 true로 하고, problems에 '어떤 버튼을 눌렀을 때 무엇이 잘못됐고 어떻게 바뀌어야 하는지'를 구체적으로 쓴다.
-반드시 아래 JSON만 출력한다:
-{"score":0,"logic":false,"visual":false,"problems":["고칠 점을 구체적으로"]}
-화면 캡처가 오면 진짜 눈으로 보듯 판단한다: 검거나 빈 화면, 화면 밖으로 나간 물건, 너무 작거나 안 보이는 주인공, 글자 겹침, 허전한 배경, 낮은 대비, 촌스러운 색 조합, 맨 도형으로 대충 그린 물건. 하나라도 있으면 visual을 true로 하고 problems에 '화면 어디가 어떻게 이상하고 어떻게 고칠지' 구체적으로 쓴다.`;
+document.addEventListener('keydown', e => {
+  if (current && !appNav) return;
+  const tg = e.target;
+  if (tg && tg.matches && tg.matches('textarea, input:not([type=checkbox]):not([type=range]), select')) return;
+  if (/^Arrow/.test(e.key)) { e.preventDefault(); return navStep(e.key); }
+  if ((e.key === 'Enter' || e.key === ' ') && navEl && tg === navEl && !navEl.matches('button, input')) { e.preventDefault(); navSelect(); }
+});
+document.addEventListener('mousedown', () => { if (!profile.handsFree) navClear(); });
 
-const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.`;
-
-const EXPLAIN_SYS = `너는 코딩을 처음 배우는 중학생에게 설명하는 친절한 선생님이야. HTML 게임 코드를 '출력 언어'로 쉽게 설명한다.
-아래 다섯 부분으로, 전체 300단어 이하, 짧은 문장으로 쓴다. 마크다운 기호는 쓰지 않고 각 부분 제목 앞에 번호만 붙인다.
-1. 이 게임은 어떻게 생겼나
-2. 게임이 계속 움직이는 원리
-3. 키보드와 터치를 받는 곳
-4. 난이도를 바꾸려면 어디를 고치나
-5. 직접 바꿔보면 재밌는 한 가지`;
-
-const COVER_SYS = `너는 모바일 게임 표지 일러스트레이터야. 게임 정보를 보고 앱스토어 게임 아이콘처럼 멋진 표지 그림을 SVG 하나로 그린다.
-규칙:
-- <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> 로 시작하고 </svg> 로 끝난다. 다른 글은 쓰지 않는다.
-- 글자, script, 외부 이미지, 외부 폰트, 링크 금지.
-- 배경 전체를 그라디언트로 채우고, 게임의 주인공이나 핵심 물건을 가운데 크게 그린다.
-- 도형, 그라디언트, 그림자, 하이라이트로 입체감 있게. 허접하면 실패다.
-- 코드는 6000자 이하.`;
-
-async function discover() {
-  if (found) return found;
-  try {
-    const r = await fetch(`${BASE}/models?pageSize=200`, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY } });
-    const d = await r.json();
-    const ver = n => Number((n.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]);
-    const all = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', ''));
-    imageModels = all.filter(n => /image/.test(n) && /gemini|imagen/.test(n)).sort((x, y) => (/flash/.test(y) - /flash/.test(x)) || ver(y) - ver(x));
-    found = all
-      .filter(n => /gemini/.test(n) && /flash|pro/.test(n) && !/image|tts|audio|live|embed|vision|thinking-exp|robotics|computer/.test(n))
-      .sort((x, y) => (/flash/.test(y) - /flash/.test(x)) || ver(y) - ver(x));
-  } catch { found = []; }
-  return found;
-}
-
-async function models() {
-  const d = await discover();
-  const list = [process.env.GEMINI_MODEL, good, ...(d.length ? d : PREFER), ...PREFER].filter(Boolean);
-  const all = [...new Set(list)];
-  const ok = all.filter(m => !(bad[m] > Date.now()));
-  return (ok.length ? ok : all).slice(0, 10);
-}
-
-async function call(model, system, user, json, think, ms, imgs) {
-  const cfg = json ? { responseMimeType: 'application/json', temperature: 0.6 } : { temperature: 0.8, maxOutputTokens: 60000 };
-  if (think) cfg.thinkingConfig = { thinkingLevel: 'low' };
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    return await fetch(`${BASE}/models/${model}:generateContent`, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: user }, ...(imgs || [])] }],
-        generationConfig: cfg
-      })
-    });
-  } catch (e) {
-    return { ok: false, status: e.name === 'AbortError' ? 408 : 599, text: async () => String(e.message || e) };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function gemini(system, user, json, lang, check, images) {
-  const imgs = (images || []).filter(s => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 3).map(s => ({ inlineData: { mimeType: s.slice(5, s.indexOf(';')), data: s.slice(s.indexOf(',') + 1) } }));
-  user = `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`;
-  const end = Date.now() + 270000;
-  let last = '';
-  for (const model of await models()) {
-    for (let i = 0; i < 2; i++) {
-      const left = end - Date.now();
-      if (left < 8000) throw new Error(BUSY[lang] || BUSY.ko);
-      let r = await call(model, system, user, json, true, left, imgs);
-      if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now(), imgs);
-      if (r.ok) {
-        const d = await r.json();
-        const text = (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-        if (text && (!check || check(text))) { good = model; return text; }
-        last = text ? 'bad output' : 'empty output';
-        continue;
-      }
-      last = `Gemini ${r.status} (${model}): ${(await r.text()).slice(0, 200)}`;
-      if (good === model) good = null;
-      if (r.status === 429 || r.status === 404) { bad[model] = Date.now() + 10 * 60000; break; }
-      if ([500, 503, 408].includes(r.status)) { await wait(i ? 3000 : 1000); continue; }
-      break;
-    }
-  }
-  throw new Error(/ 5\d\d| 429| 408/.test(last) ? BUSY[lang] || BUSY.ko : last);
-}
-
-const SCENE_SYS = `You are the art director of a top mobile game studio. Read the game info and write ONE English paragraph (60-90 words) describing the single best key art scene for its store thumbnail, like a movie poster.
-Rules:
-- A real, specific moment from inside the game world: who (age, clothes, a strong emotion on the face), where (a detailed place, time of day, weather), and the dramatic action happening right now.
-- If the game idea is abstract (numbers, counting, clicking, quiz), invent a concrete story world for it, for example counting becomes a mission control countdown before a rocket launch.
-- Never: robots or mascots unless the game is about them, floating icons, stickers, coins flying around, UI, numbers, text, signs, logos.
-- Add camera angle and lighting (low angle, close-up, golden hour, neon night, rim light).
-Output only the paragraph.`;
-
-const ART_STYLE = {
-  ui: 'high-end 3D animated feature film look, Pixar and Disney quality, glossy materials, soft cinematic lighting',
-  '3d': 'high-end 3D animated feature film look, dynamic camera angle, motion and energy, cinematic lighting',
-  '2d': 'high-end 3D animated feature film look, colorful and cozy, soft cinematic lighting'
-};
-async function art(plan) {
-  if (!imageModels.length) await discover();
-  const style = ART_STYLE[plan?.engine] || ART_STYLE.ui;
-  let scene = String(plan?.scene || '').trim();
-  if (scene.length < 40) {
-    try { scene = (await gemini(SCENE_SYS, JSON.stringify({ title: plan?.title, oneLine: plan?.oneLine, hook: plan?.hook, loop: plan?.loop, goal: plan?.goal, climax: plan?.climax, idea: plan?.idea }), false, 'en')).trim().replace(/^["']|["']$/g, ''); } catch { scene = ''; }
-  }
-  if (scene.length < 40) scene = `A dramatic moment from the game "${String(plan?.title || '').slice(0, 30)}": ${plan?.oneLine || ''} ${plan?.hook || ''}`;
-  const prompt = [
-    `Vertical 3:4 key art poster for a top grossing mobile game. Scene: ${scene}`,
-    `Style: ${style}. Looks like a frame from a blockbuster animated movie, ultra detailed, sharp focus, rich harmonious colors, strong contrast, cinematic depth of field, believable characters with expressive faces and realistic proportions.`,
-    'One clear focal point in the middle, a detailed environment all around it. Mature and stylish, made for teenagers and adults, not for toddlers.',
-    'Keep the top 25% calm (sky, wall, soft light) with no important details, a title logo goes there later.',
-    'Absolutely no text, letters, words, numbers, signs, logos or symbols anywhere.',
-    'Avoid: cartoon mascot, chibi, sticker style, clip art, flat icons, floating coins or badges, plus signs, UI screenshots, borders, watermarks, deformed hands or faces.'
-  ].join(' ');
-  let last = 'no image model';
-  if (process.env.OPENAI_API_KEY) {
-    const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 150000);
-    try {
-      const r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.OPENAI_API_KEY }, body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1', prompt, size: '1024x1536', quality: process.env.OPENAI_IMAGE_QUALITY || 'high', n: 1 }) });
-      const d = await r.json().catch(() => ({}));
-      const b = d.data && d.data[0];
-      if (b && b.b64_json) return 'data:image/png;base64,' + b.b64_json;
-      if (b && b.url) { const im = await fetch(b.url); const buf = Buffer.from(await im.arrayBuffer()); return 'data:image/png;base64,' + buf.toString('base64'); }
-      last = 'openai ' + r.status + ' ' + JSON.stringify(d.error || {}).slice(0, 160);
-    } catch (e) { last = 'openai ' + e.name; } finally { clearTimeout(tm); }
-  }
-  const list = [process.env.GEMINI_IMAGE_MODEL, goodImg, ...imageModels].filter(Boolean);
-  for (const model of [...new Set(list)].slice(0, 4)) {
-    for (const cfg of [{ responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '3:4' } }, { responseModalities: ['TEXT', 'IMAGE'] }]) {
-      const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 90000);
-      try {
-        const r = await fetch(`${BASE}/models/${model}:generateContent`, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: cfg }) });
-        if (!r.ok) { last = `${model} ${r.status}`; if (r.status === 400) continue; break; }
-        const d = await r.json();
-        const p = (d.candidates?.[0]?.content?.parts || []).find(x => x.inlineData || x.inline_data);
-        const inl = p && (p.inlineData || p.inline_data);
-        if (inl?.data) { goodImg = model; return `data:${inl.mimeType || inl.mime_type || 'image/png'};base64,${inl.data}`; }
-        last = `${model} no image`;
-      } catch (e) { last = `${model} ${e.name}`; } finally { clearTimeout(tm); }
-    }
-  }
-  try {
-    const seed = Math.floor(Math.random() * 1e6);
-    const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt.slice(0, 1500)) + `?width=768&height=1024&nologo=true&model=flux&seed=${seed}`;
-    const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 120000);
-    const r = await fetch(url, { signal: ctrl.signal }); clearTimeout(tm);
-    const type = r.headers.get('content-type') || '';
-    if (r.ok && type.startsWith('image/')) { const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 5000) return `data:${type.split(';')[0]};base64,${buf.toString('base64')}`; }
-    last += ' | free ' + r.status;
-  } catch (e) { last += ' | free ' + e.name; }
-  throw new Error('art: ' + last);
-}
-
-const isJson = t => { try { parseJson(t); return true; } catch { return false; } };
-const isHtml = t => /<\/html>|<\/body>|<\/script>/i.test(clean(t));
-
-function clean(t) {
-  const m = t.match(/```(?:html|json)?\s*([\s\S]*?)```/i);
-  return (m ? m[1] : t).trim();
-}
-
-function parseJson(t) {
-  const s = clean(t);
-  const a = s.indexOf('{');
-  const b = s.lastIndexOf('}');
-  return JSON.parse(a >= 0 && b > a ? s.slice(a, b + 1) : s);
-}
-
-export default async function handler(req, res) {
-  if (req.method === 'GET' && (req.query?.check !== undefined || /[?&]check\b/.test(req.url || ''))) {
-    const list = await models();
-    const out = [];
-    for (const m of list.slice(0, 4)) {
-      const t0 = Date.now();
-      const r = await call(m, 'Reply with OK', 'ping', false, false, 20000);
-      out.push({ model: m, status: r.status || 200, ms: Date.now() - t0, note: r.ok ? 'OK' : (await r.text()).slice(0, 120) });
-    }
-    return res.json({ key: !!process.env.GEMINI_API_KEY, openai: !!process.env.OPENAI_API_KEY, found: (found || []).slice(0, 12), image: imageModels, test: out });
-  }
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 돼요' });
-  try {
-    if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY가 설정되지 않았어요');
-    const { task, idea, profile, plan, code, problems, lang } = req.body || {};
-    if (task === 'plan') {
-      const t = await gemini(PLAN_SYS, `아이디어: ${idea}\n플레이어 조작 프로필: ${(profile || []).join(', ')}`, true, lang, isJson);
-      return res.json({ plan: parseJson(t) });
-    }
-    if (task === 'build') {
-      const t = await gemini(plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, false, lang, isHtml);
-      return res.json({ code: clean(t) });
-    }
-    if (task === 'judge') {
-      const shots = Array.isArray(req.body.shots) ? req.body.shots : [];
-      const t = await gemini(JUDGE_SYS, `기획서:\n${JSON.stringify(plan)}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 캡처: ${shots.length}장 첨부 (AI 테스터가 플레이 중에 찍은 실제 화면, 위쪽 점수판과 아래 버튼은 캡처에 안 보일 수 있음)\n\n코드:\n${code}`, true, lang, isJson, shots);
-      return res.json(parseJson(t));
-    }
-    if (task === 'fix') {
-      const t = await gemini(FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, false, lang, isHtml);
-      return res.json({ code: clean(t) });
-    }
-    if (task === 'cover') {
-      const t = await gemini(COVER_SYS, `게임 정보:\n${JSON.stringify(plan)}`, false, lang);
-      const m = t.match(/<svg[\s\S]*<\/svg>/i);
-      const svg = m && !/<script|on\w+\s*=|href\s*=\s*["']?(?!#)/i.test(m[0]) ? m[0] : '';
-      return res.json({ svg });
-    }
-    if (task === 'remix') {
-      const t = await gemini(REMIX_SYS, `게임 종류: ${req.body.template}\n지금 설정:\n${JSON.stringify(req.body.cfg || {})}\n\n요청: ${idea}`, true, lang, isJson);
-      return res.json({ cfg: parseJson(t) });
-    }
-    if (task === 'art') {
-      return res.json({ img: await art(plan) });
-    }
-    if (task === 'explain') {
-      const t = await gemini(EXPLAIN_SYS, code, false, lang);
-      return res.json({ text: t.trim() });
-    }
-    return res.status(400).json({ error: '알 수 없는 작업이에요' });
-  } catch (e) {
-    return res.status(500).json({ error: String(e.message || e) });
-  }
-}
+if (FIREBASE) fbInit();
+if (profile.user && !profile.user.uid) { profile.user = null; save('ap-profile', profile); }
+renderAll();
+go('home');
+if (profile.handsFree || /[?&]hf=1\b/.test(location.search)) setHandsFree(true);
+(async () => { for (const g of games.filter(x => !x.id.startsWith('seed-') && !arts[x.id]).slice(0, 4)) await requestArt(g); })();

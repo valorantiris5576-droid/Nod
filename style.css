@@ -24,7 +24,10 @@ p { margin: 0; }
 .card { background: #1F1F1F; border-radius: 14px; overflow: hidden; border: 2px solid transparent; text-align: left; transition: transform .12s; }
 .card:active { transform: scale(.98); }
 .card:focus-visible, .mini:focus-visible, .b:focus-visible, .nv:focus-visible, .pill:focus-visible { outline: 3px solid #D85A30; outline-offset: 2px; }
-.art { height: 128px; display: flex; align-items: center; justify-content: center; position: relative; }
+.art { aspect-ratio: 3 / 4; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; border-radius: 16px; }
+.card .art { margin: 0; }
+.card { background: transparent !important; border-radius: 16px; }
+.card .bd { padding: 10px 4px 4px; }
 .art .i { width: 44px; height: 44px; }
 .cnt { position: absolute; left: 8px; top: 8px; font-size: 12px; background: rgba(0,0,0,.6); color: #fff; padding: 3px 7px; border-radius: 7px; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 .cnt .i { width: 12px; height: 12px; }
@@ -41,7 +44,7 @@ p { margin: 0; }
 .sec span { font-size: 13px; color: #888780; font-weight: 400; }
 .row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
 .mini { flex: 0 0 104px; text-align: left; }
-.mini .art { height: 104px; border-radius: 12px; }
+.mini .art { aspect-ratio: 3 / 4; height: auto; border-radius: 12px; }
 .mini .art .i { width: 34px; height: 34px; }
 .mini .t { font-size: 13px; margin-top: 6px; }
 .mini.add .art { background: #2C2C2A; border: 1px dashed #5F5E5A; color: #888780; }
@@ -112,7 +115,7 @@ p { margin: 0; }
 .ptitle { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ib.active { background: #D85A30; color: #fff; }
 #frame { flex: 1; width: 100%; border: 0; background: #000; }
-.cam { position: absolute; left: 12px; bottom: 16px; width: 120px; background: #141414; border-radius: 12px; overflow: hidden; border: 2px solid #D85A30; }
+.cam { position: fixed; z-index: 90; left: 12px; bottom: calc(96px + env(safe-area-inset-bottom)); width: 110px; background: #141414; border-radius: 12px; overflow: hidden; border: 2px solid #D85A30; }
 .cam video { width: 100%; display: block; transform: scaleX(-1); }
 .cam p { font-size: 18px; font-weight: 700; text-align: center; padding: 4px; color: #F0997B; min-height: 32px; }
 .cam-re { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; }
@@ -208,3 +211,17 @@ p { margin: 0; }
 .ib.vo.on { background: #2f9e55; color: #fff; }
 .fld { width: 100%; height: 52px; border-radius: 14px; border: 1px solid #444441; background: #1c1c1a; color: #fff; font: inherit; font-size: 17px; padding: 0 14px; margin-top: 10px; }
 .pfp { overflow: hidden; }
+.cv-logo { position: absolute; left: 6px; right: 6px; top: 12%; z-index: 2; text-align: center; font-weight: 900; line-height: 1.02; letter-spacing: -1px; transform: rotate(-4deg); pointer-events: none; font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; }
+.cv-logo .lg-w { position: relative; display: inline-block; white-space: nowrap; }
+.cv-logo .lg-o { position: absolute; inset: 0; color: #fff; -webkit-text-stroke: .26em #fff; filter: drop-shadow(0 .12em 0 var(--sh)) drop-shadow(0 .2em .3em rgba(0,0,0,.55)); }
+.cv-logo .lg-f { position: relative; background: linear-gradient(180deg, var(--a) 0%, var(--b) 48%, var(--c) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: .04em var(--sh); }
+.art .cnt { z-index: 3; }
+.art img { z-index: 1; }
+
+.hf-focus, .hf-focus:focus { outline: 4px solid #FFD25A !important; outline-offset: 3px; box-shadow: 0 0 0 10px rgba(255,210,90,.22) !important; position: relative; z-index: 5; transition: outline-offset .15s; }
+:focus-visible { outline: 3px solid #FFD25A; outline-offset: 3px; }
+.hf-item { border: 1px solid rgba(255,210,90,.35); }
+.hf-state { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #2a2a2a; color: #aaa; }
+.hf-state.on { background: #FFD25A; color: #111; }
+.hf-ideas { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; max-height: 52vh; overflow: auto; }
+.hf-ideas .b { justify-content: flex-start; text-align: left; min-height: 54px; font-size: 16px; }
