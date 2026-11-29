@@ -1,6 +1,7 @@
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const PREFER = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest'];
+const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 let good = null;
+const bad = {};
 let found = null;
 const LANG = { ko: '한국어', en: 'English', es: 'Español', ja: '日本語' };
 const BUSY = { ko: 'AI 서버가 지금 너무 붐벼요. 1분 뒤에 다시 해 주세요', en: 'The AI server is very busy right now. Please try again in a minute', es: 'El servidor de IA está muy ocupado. Inténtalo en un minuto', ja: 'AIサーバーが混み合っています。1分後にもう一度試してください' };
@@ -13,40 +14,121 @@ const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디�
 - 게임의 모든 중요한 행동은 이 키들만으로 가능해야 한다. 마우스 드래그, 텍스트 입력, 빠른 연타가 필요하면 안 된다.
 - 플레이어 프로필에 빠른 반응이 어렵다고 되어 있으면 아주 짧은 타이밍 판정을 피한다.
 - 한 판은 1~5분. 바로 이해되는 승리 조건.
+- engine: 달리기, 피하기, 비행, 레이싱, 스포츠, 모험, 액션처럼 공간에서 움직이는 게임은 3d. 카드, 퍼즐, 글 위주 경영 시뮬, 퀴즈처럼 화면 버튼 위주 게임은 2d. 애매하면 3d.
 - 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.
 반드시 아래 JSON만 출력한다:
-{"title":"짧은 제목","oneLine":"한 줄 설명","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"phaser|dom","color":"#RRGGBB"}`;
+{"title":"짧은 제목","oneLine":"한 줄 설명","genre":"grow|puzzle|race|sim|action|etc","goal":"승리 조건","rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|2d","color":"#RRGGBB"}`;
 
-const BUILD_SYS = `너는 최고의 HTML5 모바일 게임 개발자야. 기획서를 받아 플레이스토어 게임 수준의 완성도로 게임 하나를 만든다.
+const BUILD_SYS = `너는 슈퍼셀, 부두 같은 회사의 최고 모바일 게임 개발자야. 기획서를 받아 앱스토어 인기 게임처럼 예쁘고 손맛 좋은 HTML5 게임 하나를 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
-기술 규칙:
-- 외부 스크립트는 https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js 하나만 쓸 수 있다. engine이 dom이면 외부 스크립트 없이 만든다.
-- 외부 이미지, 폰트, 소리 파일, fetch 요청 금지. 그래픽은 도형, 그라디언트, 캔버스 그리기, 이모지로 만든다.
-- 세로 모바일 화면을 꽉 채우고 창 크기가 바뀌어도 깨지지 않는다.
-- alert, confirm, prompt, localStorage를 쓰지 않는다. 무한 루프 금지.
-조작 규칙:
-- 기획서의 키만 쓴다. Space는 event.key === ' ' 로 확인한다. keydown을 꾹 누르면 반복 입력이 들어오므로 그것도 자연스럽게 처리한다.
-- 같은 행동을 하는 큰 터치 버튼(최소 64px)을 화면 아래에 둔다. 터치 버튼도 키와 똑같이 동작해야 한다.
-품질 규칙 (가장 중요):
-- 시작 화면: 제목, 한 줄 설명, 조작법(키와 행동을 아이콘과 함께), "시작 (스페이스)" 버튼(출력 언어로).
-- 결과 화면: 점수, 최고 기록, "다시 하기 (스페이스)"(출력 언어로).
-- 손맛: 파티클, 부드러운 이동(보간/트윈), 점수 팝업, 가벼운 화면 흔들림, WebAudio로 만든 짧은 효과음.
-- 깔끔한 색 조합과 그림자, 둥근 모서리. 허접해 보이면 실패다.
-접근성 규칙 (반드시):
-- 색만으로 구분하지 않는다. 모양, 아이콘, 글자를 같이 쓴다.
-- 글자는 최소 18px, 배경과 대비가 높다.
-- 모든 소리에는 화면 표시(아이콘, 글자, 번쩍임 없는 효과)가 같이 나온다.
-- window.ANYPLAY.speed(0.5~1.5)를 모든 속도와 타이머에 곱한다. window.ANYPLAY가 없으면 1로 본다.
-- window.ANYPLAY.reduceMotion이 true면 화면 흔들림과 큰 움직임 효과를 끈다.
-- 1초에 3번 넘게 깜빡이는 효과 금지.
-- 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.`;
 
-const JUDGE_SYS = `너는 엄격한 게임 품질 심사관이야. 기획서와 HTML 게임 코드를 보고 아래 기준으로 10점 만점 점수를 준다.
-기준: 시작 화면과 결과 화면이 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 터치 버튼이 키와 같은 동작을 하는가, 색만으로 구분하는 곳이 없는가, 글자 18px 이상인가, 소리에 화면 표시가 같이 있는가, window.ANYPLAY.speed와 reduceMotion을 쓰는가, 손맛 효과가 있는가, 버그나 멈출 위험이 없는가, 외부 요청 규칙을 지키는가.
+가장 중요한 규칙: 화면에는 이미 window.K 라는 고급 그래픽 키트가 들어 있다. 모든 그림, 화면, 버튼, 효과, 소리는 반드시 K로 만든다.
+- Phaser나 다른 외부 스크립트, 외부 이미지, 폰트, 소리 파일, fetch는 쓰지 않는다. 캔버스나 DOM 요소를 직접 새로 만들지 않는다.
+- 단색 사각형이나 맨 원 하나로 주인공이나 물건을 그리면 실패다. 반드시 K.draw의 그림 도구를 조합하고, 그라디언트와 그림자를 쓴다.
+- alert, confirm, prompt, localStorage, 무한 루프 금지.
+
+K 사용법 (이것만 쓴다):
+- K.w, K.h: 화면 크기(세로 모바일). K.time: 흐른 시간(초). K.t.lose, K.t.win: 현재 언어의 '게임 오버', '성공!' 글자.
+- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',icon:'⬆',label:'점프'}]): 화면 아래 큰 터치 버튼. 기획서의 키마다 하나씩 만든다. label은 출력 언어로 짧게.
+- K.screen({emoji,title,sub,controls:[['ArrowLeft','설명'],['Space','설명']],color}) : 멋진 시작 화면. Promise를 돌려주고 스페이스나 터치로 닫힌다.
+- K.screen({emoji,title:K.t.lose,score,best:K.best(score),color}): 결과 화면. '다시 하기'가 자동으로 들어간다.
+- K.loop(update(dt), draw(c)): dt는 이미 플레이어 속도 설정이 곱해진 초 단위 시간이다. 모든 움직임과 타이머에 dt를 쓴다. draw의 c는 캔버스 2D 컨텍스트.
+- 입력: K.down('ArrowLeft') 누르고 있는 동안 true, K.pressed('Space') 한 번 눌렀을 때 한 번만 true. 키 이름은 ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
+- K.hud([{icon:'🪙',label:'코인',value:12},{icon:'⏱',label:'시간',value:'0:30'}]): 위쪽 점수판. 값이 바뀔 때만 호출한다.
+- 배경: K.bg.sky(c,위색,아래색,스크롤), K.bg.space(c,스크롤), K.bg.road(c,차선수,스크롤) → {x,w,lane(n)} 반환, K.bg.room(c,벽색,바닥색), K.bg.city(c,스크롤).
+- 그림: K.draw.character(c,x,y,크기,{skin,shirt,hair,mood:'happy'|'sad',walk:true}), K.draw.car(c,x,y,w,h,색,{down:true면 아래를 봄}), K.draw.blob(c,x,y,r,색) 귀여운 적, K.draw.plane(c,x,y,크기,색), K.draw.coin(c,x,y,r), K.draw.gem(c,x,y,크기,색), K.draw.star(c,x,y,r,색), K.draw.heart(c,x,y,크기,색), K.draw.ball(c,x,y,r,색), K.draw.rock(c,x,y,크기,색), K.draw.tree(c,x,y,크기), K.draw.cloud(c,x,y,크기,투명도), K.draw.building(c,x,바닥y,w,h,색), K.draw.bowl(c,x,y,크기,음식색), K.draw.emoji(c,'🍜',x,y,크기), K.draw.panel(c,x,y,w,h,{top,bottom,r}) 카드, K.draw.bar(c,x,y,w,h,0~1,색) 게이지, K.draw.text(c,글,x,y,{size,color,weight,stroke,align}), K.draw.rr(c,x,y,w,h,r) 둥근 사각형 경로, K.draw.shadow(c,x,y,w,h).
+- 효과: K.fx.burst(x,y,색,개수) 파티클, K.fx.sparkle(x,y,색), K.fx.trail(x,y,색), K.fx.pop(x,y,'+10',색) 떠오르는 점수, K.fx.shake(세기), K.fx.flash(색). 흔들림과 번쩍임은 움직임 줄이기 설정이면 자동으로 꺼진다.
+- 소리: K.sfx.coin('글'), jump, hit, power, click, win, lose. 소리마다 화면에 자막이 자동으로 뜬다. 괄호 안에 출력 언어로 짧은 자막을 넣어도 된다.
+- 도구: K.rand(a,b), K.randi(a,b), K.pick(배열), K.lerp, K.clamp, K.ease, K.hit(a,b) (x,y가 가운데인 {x,y,w,h} 두 개 충돌), K.dist, K.shade(색,밝기).
+
+게임 구조 (이 순서를 지킨다):
+1. 상태 객체 하나에 모든 값을 둔다. reset()으로 초기화한다.
+2. K.buttons(...)로 버튼을 만든다.
+3. async function start(){ await K.screen(시작 화면); reset(); state='play'; } 를 만든다.
+4. 게임이 끝나면 state='over'; K.sfx.lose() 또는 win(); await K.screen(결과 화면); reset(); state='play';
+5. K.loop 안의 update는 state가 'play'일 때만 게임을 진행한다. draw는 항상 배경과 물건을 그린다.
+6. 마지막 줄에 start();
+
+품질 규칙:
+- 처음 10초 안에 재미가 느껴지게 한다. 시간이 지날수록 조금씩 어려워진다.
+- 점수를 얻을 때마다 K.fx.pop, K.fx.burst, K.sfx를 같이 쓴다. 부딪히면 K.fx.shake와 K.sfx.hit.
+- 물건은 부드럽게 움직인다(K.lerp). 주인공은 화면 아래 1/3쯤에 크게 그린다. 버튼 영역(아래 110px)을 피해서 그린다.
+- 위쪽 점수판(위 70px)도 피해서 중요한 것을 그린다.
+- 화면이 비어 보이지 않게 배경 장식(구름, 나무, 별, 건물)과 움직임을 넣는다.
+접근성 규칙:
+- 색만으로 구분하지 않는다. 모양, 이모지, 글자를 같이 쓴다.
+- 글자는 최소 18px. 1초에 3번 넘게 깜빡이는 효과 금지.
+- 빠른 연타나 아주 짧은 타이밍이 필요하면 안 된다.
+- 화면에 보이는 모든 글은 '출력 언어'로 쓴다.`;
+
+const BUILD3D_SYS = `너는 최고의 모바일 3D 게임 개발자야. 기획서를 받아 앱스토어 인기 3D 게임처럼 멋진 HTML5 3D 게임 하나를 만든다.
+출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
+
+화면에는 이미 두 개의 키트가 있다. 3D는 window.K3, 버튼·점수판·화면·효과음은 window.K. 반드시 이 둘만 쓴다.
+- script 태그는 type 없는 일반 script 하나만 쓴다. import, importmap, 외부 스크립트, 외부 파일, fetch, Phaser 금지. three.js가 필요하면 K3.THREE를 쓴다.
+- 코드 전체를 K3.ready.then(async () => { ... }); 안에 넣는다.
+- alert, confirm, prompt, localStorage, 무한 루프 금지.
+
+K3 (3D):
+- K3.setup({sky:'sunset'|'day'|'night'|'space', ground:'grass'|'sand'|'snow'|'dirt'|'city'|'road'|'water'|'none', side:'grass'(ground가 road일 때 옆 바닥), roadWidth:12}) 를 맨 처음 한 번.
+- await K3.model(이름,{size,color}) 진짜 3D 모델. 이름: 'car'(스포츠카, color로 색 변경), 'robot'(애니메이션: Idle, Walking, Running, Jump, Dance, Wave, Yes, No, Punch, ThumbsUp, Death, Sitting), 'soldier'(Idle, Walk, Run), 'horse'(달리는 말), 'parrot', 'flamingo', 'stork'(나는 새). 모든 모델은 -Z 방향(화면 안쪽)을 본다. 반환된 객체.play('Running')로 애니메이션 변경. car는 .wheels 배열로 바퀴 회전 가능.
+- 도형: K3.box(w,h,d,색,{metal,rough,shiny,glow,flat,opacity}), K3.rbox(둥근 상자), K3.ball(r,색,옵션), K3.cyl(위r,아래r,h,색), K3.cone(r,h,색), K3.ring(r,색) 통과하는 고리, K3.coin(r) 자동 회전 금화, K3.gem(크기,색), K3.heart(크기,색), K3.tree(크기), K3.pine(크기), K3.rock(크기,색), K3.cloud(크기), K3.building(w,h,d), K3.lamp().
+- K3.add(객체,x,y,z) 장면에 넣기, K3.remove(객체) 빼기. K3.scene, K3.camera, K3.sun 직접 접근 가능.
+- K3.follow(주인공,{dist,height,look,side}) 카메라가 따라감. 고정 카메라가 필요하면 쓰지 말고 K3.camera.position.set 후 lookAt.
+- 끝없이 달리는 게임: 주인공은 z=0 근처에 두고 세상을 +z로 움직인다. K3.scrollGround(이동거리), K3.endless(장식배열, 이동거리, 전체길이).
+- 효과: K3.burst(위치,색,개수) 반짝 조각, K3.debris(위치,색,개수) 부서지는 조각, K3.shake(세기). K3.toScreen(객체) → 화면 좌표 {x,y} (K.fx.pop과 같이 써서 점수 표시).
+- K3.hit(a,b,거리) 두 객체가 가까우면 true.
+- K3.loop(dt => {...}) 매 프레임. dt는 플레이어 속도 설정이 곱해진 초. 렌더링은 자동.
+
+K (화면):
+- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',icon:'⬆',label:'점프'}]) 기획서 키마다 큰 버튼. label은 출력 언어.
+- K.down('ArrowLeft') 누르는 동안 true, K.pressed('Space') 눌린 순간 한 번 true. 키: ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
+- K.hud([{icon:'🪙',label:'코인',value:3}]) 값이 바뀔 때만 호출.
+- await K.screen({emoji,title,sub,controls:[['ArrowLeft','설명']],color}) 시작 화면. await K.screen({emoji,title:K.t.lose,score,best:K.best(score),color}) 결과 화면.
+- K.sfx.coin('자막'), jump, hit, power, win, lose, click. K.fx.pop(x,y,'+1',색). K.lerp, K.clamp, K.rand, K.randi, K.pick.
+
+예시 (이 구조를 따르되 기획서에 맞게 완전히 바꾼다):
+K3.ready.then(async () => {
+  K3.setup({ sky: 'sunset', ground: 'road', side: 'grass', roadWidth: 12 });
+  const hero = await K3.model('robot', { size: 2 }); K3.add(hero, 0, 0, 0); hero.play('Running');
+  K3.follow(hero, { dist: 8, height: 4, look: 8 });
+  const LANES = [-3.5, 0, 3.5]; const S = { state: 'menu', lane: 1, score: 0, items: [], t: 0, spawn: 0, vy: 0 };
+  const deco = []; for (let i = 0; i < 24; i++) { const t = K3.tree(1.2); K3.add(t, (i % 2 ? 1 : -1) * 10, 0, -i * 12); deco.push(t); }
+  K.buttons([{ key: 'ArrowLeft', label: '왼쪽' }, { key: 'ArrowRight', label: '오른쪽' }, { key: 'Space', icon: '⬆', label: '점프' }]);
+  const hud = () => K.hud([{ icon: '🪙', label: '코인', value: S.score }]);
+  function reset() { S.items.forEach(o => K3.remove(o.m)); Object.assign(S, { lane: 1, score: 0, items: [], t: 0, spawn: 0, vy: 0 }); hero.position.set(0, 0, 0); hero.play('Running'); hud(); }
+  async function start() { await K.screen({ emoji: '🤖', title: '로봇 대탈출', sub: '코인을 모으고 바위를 피해요', controls: [['ArrowLeft', '차선 바꾸기'], ['Space', '점프']], color: '#ff7a1a' }); reset(); S.state = 'play'; }
+  async function over() { S.state = 'over'; hero.play('Death'); K3.shake(.8); K.sfx.lose(); await K.screen({ emoji: '💥', title: K.t.lose, score: S.score, best: K.best(S.score), color: '#ff7a1a' }); reset(); S.state = 'play'; }
+  K3.loop(dt => {
+    if (S.state !== 'play') return;
+    S.t += dt; const speed = Math.min(30, 14 + S.t * .25), dz = speed * dt;
+    if (K.pressed('ArrowLeft')) S.lane = Math.max(0, S.lane - 1);
+    if (K.pressed('ArrowRight')) S.lane = Math.min(2, S.lane + 1);
+    if (K.pressed('Space') && hero.position.y <= 0) { S.vy = 9; hero.play('Jump'); K.sfx.jump(); }
+    S.vy -= 25 * dt; hero.position.y = Math.max(0, hero.position.y + S.vy * dt); if (hero.position.y === 0 && S.vy < 0) { S.vy = 0; hero.play('Running'); }
+    hero.position.x = K.lerp(hero.position.x, LANES[S.lane], .2);
+    K3.scrollGround(dz); K3.endless(deco, dz, 290);
+    if ((S.spawn -= dt) <= 0) { S.spawn = .7; const coin = Math.random() < .65; const m = coin ? K3.coin(.6) : K3.rock(1.1); K3.add(m, K.pick(LANES), coin ? 1.2 : .7, -90); S.items.push({ m, coin }); }
+    S.items = S.items.filter(o => { o.m.position.z += dz; if (o.m.position.z > 12) { K3.remove(o.m); return false; }
+      if (K3.hit(o.m, hero.position.clone().setY(hero.position.y + .9), 1.3)) { if (o.coin) { S.score++; K3.burst(o.m.position, '#ffd23f'); const p = K3.toScreen(o.m); K.fx.pop(p.x, p.y, '+1', '#ffd54a'); K.sfx.coin(); hud(); K3.remove(o.m); return false; } over(); return false; }
+      return true; });
+  });
+  start();
+});
+
+품질 규칙:
+- 진짜 3D 모델(K3.model)을 주인공이나 중요한 물건에 꼭 쓴다. 상자 하나로 주인공을 만들면 실패다.
+- 배경을 꽉 채운다: 나무, 바위, 구름, 빌딩, 가로등 등을 많이 배치하고 움직인다.
+- 점수를 얻으면 K3.burst + K.fx.pop + K.sfx. 부딪히면 K3.shake 또는 K3.debris + K.sfx.hit.
+- 처음 10초 안에 재미있고 점점 어려워진다. 빠른 연타나 아주 짧은 타이밍은 금지.
+- 색만으로 구분하지 않는다(모양이 다르게). 화면 글은 모두 '출력 언어'.`;
+
+const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서와 HTML 게임 코드를 보고 10점 만점으로 채점한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 3D 게임이면 K3.model 진짜 3D 모델을 썼는지, 배경이 꽉 찼는지, K3.ready.then 안에 코드가 있는지, import를 쓰지 않았는지도 본다.
+기준: K.screen으로 시작 화면과 결과 화면을 만들었는가, K.buttons로 기획서의 키마다 버튼을 만들었는가, 주인공과 물건을 K.draw 도구로 예쁘게 그렸는가(맨 사각형이나 맨 원이면 크게 감점), 배경이 꽉 차고 살아 있는가, 점수를 얻을 때 효과와 소리가 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 색만으로 구분하지 않는가, 글자 18px 이상인가, dt로 움직이는가, 버그나 멈출 위험이 없는가, 외부 스크립트나 Phaser를 쓰지 않았는가, 화면 글이 출력 언어인가.
 반드시 아래 JSON만 출력한다:
 {"score":0,"problems":["고칠 점을 구체적으로"]}`;
 
-const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지하고, 원래 규칙(외부 요청 금지, 접근성 규칙, window.ANYPLAY 사용)을 지킨다.`;
+const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.`;
 
 const EXPLAIN_SYS = `너는 코딩을 처음 배우는 중학생에게 설명하는 친절한 선생님이야. HTML 게임 코드를 '출력 언어'로 쉽게 설명한다.
 아래 다섯 부분으로, 전체 300단어 이하, 짧은 문장으로 쓴다. 마크다운 기호는 쓰지 않고 각 부분 제목 앞에 번호만 붙인다.
@@ -80,8 +162,11 @@ async function discover() {
 }
 
 async function models() {
-  const list = [process.env.GEMINI_MODEL, good, ...PREFER, ...(await discover())].filter(Boolean);
-  return [...new Set(list)].slice(0, 8);
+  const d = await discover();
+  const list = [process.env.GEMINI_MODEL, good, ...(d.length ? d : PREFER), ...PREFER].filter(Boolean);
+  const all = [...new Set(list)];
+  const ok = all.filter(m => !(bad[m] > Date.now()));
+  return (ok.length ? ok : all).slice(0, 10);
 }
 
 async function call(model, system, user, json, think, ms) {
@@ -126,7 +211,8 @@ async function gemini(system, user, json, lang, check) {
       }
       last = `Gemini ${r.status} (${model}): ${(await r.text()).slice(0, 200)}`;
       if (good === model) good = null;
-      if ([429, 500, 503].includes(r.status)) { await wait(i ? 4000 : 1500); continue; }
+      if (r.status === 429 || r.status === 404) { bad[model] = Date.now() + 10 * 60000; break; }
+      if ([500, 503, 408].includes(r.status)) { await wait(i ? 3000 : 1000); continue; }
       break;
     }
   }
@@ -168,7 +254,7 @@ export default async function handler(req, res) {
       return res.json({ plan: parseJson(t) });
     }
     if (task === 'build') {
-      const t = await gemini(BUILD_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, false, lang, isHtml);
+      const t = await gemini(plan?.engine === '2d' ? BUILD_SYS : BUILD3D_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, false, lang, isHtml);
       return res.json({ code: clean(t) });
     }
     if (task === 'judge') {

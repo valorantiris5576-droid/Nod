@@ -67,7 +67,8 @@ function fmt(n) { try { return new Intl.NumberFormat(lang, { notation: 'compact'
 function cardArt(g, mini) {
   const [bg, ink] = PALETTE[g.pal ?? 0];
   const count = `<span class="cnt">${icon('eye')}${fmt(g.plays)}</span>`;
-  const pic = g.cover ? `<img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(g.cover)}">` : icon(g.icon || 'game');
+  const src = g.cover ? (g.cover.startsWith('data:image/') ? g.cover : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(g.cover)}`) : '';
+  const pic = src ? `<img alt="" src="${src}">` : icon(g.icon || 'game');
   return `<div class="art" style="background:${bg};color:${ink}">${mini ? '' : count}${pic}</div>`;
 }
 
@@ -127,10 +128,22 @@ async function api(task, body) {
   return d;
 }
 
-const BRIDGE = "(function(){var S=__S__;window.ANYPLAY={speed:S.speed||1,reduceMotion:!!S.reduceMotion};function send(m){m.ap=1;try{parent.postMessage(m,'*')}catch(e){}}window.addEventListener('error',function(e){send({type:'error',msg:String(e.message||'error')+(e.lineno?' (line '+e.lineno+')':'')})});window.addEventListener('unhandledrejection',function(e){var r=e.reason;send({type:'error',msg:'Promise: '+String(r&&r.message||r)})});window.alert=function(){};window.confirm=function(){return true};window.prompt=function(){return ''};var KC={ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,' ':32,Enter:13};var CD={ArrowLeft:'ArrowLeft',ArrowUp:'ArrowUp',ArrowRight:'ArrowRight',ArrowDown:'ArrowDown',' ':'Space',Enter:'Enter'};function fire(t,k,rep){var a=document.activeElement;var tg=a&&a!==document.documentElement?a:(document.body||document);tg.dispatchEvent(new KeyboardEvent(t,{key:k,code:CD[k],keyCode:KC[k],which:KC[k],repeat:!!rep,bubbles:true,cancelable:true}))}var held={};function down(k){if(held[k])return;fire('keydown',k);held[k]=setInterval(function(){fire('keydown',k,true)},130)}function up(k){if(!held[k])return;clearInterval(held[k]);delete held[k];fire('keyup',k)}function tap(k){fire('keydown',k);setTimeout(function(){fire('keyup',k)},90)}window.addEventListener('message',function(e){var d=e.data||{};if(!d.ap)return;if(d.type==='down')down(d.key);if(d.type==='up')up(d.key);if(d.type==='tap')tap(d.key);if(d.type==='settings'){window.ANYPLAY.speed=d.speed;window.ANYPLAY.reduceMotion=d.reduceMotion}});window.addEventListener('load',function(){send({type:'ready'});if(!S.autotest)return;var keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '];var n=0;setTimeout(function(){tap(' ');var iv=setInterval(function(){tap(keys[Math.floor(Math.random()*keys.length)]);if(++n>=25){clearInterval(iv);setTimeout(function(){tap(' ');setTimeout(function(){send({type:'done',nodes:document.body?document.body.getElementsByTagName('*').length:0,canvases:document.getElementsByTagName('canvas').length})},400)},300)}},150)},700)})})();";
+const BRIDGE = "(function(){var S=__S__;window.ANYPLAY={speed:S.speed||1,reduceMotion:!!S.reduceMotion,lang:S.lang||'ko'};function send(m){m.ap=1;try{parent.postMessage(m,'*')}catch(e){}}window.addEventListener('error',function(e){send({type:'error',msg:String(e.message||'error')+(e.lineno?' (line '+e.lineno+')':'')})});window.addEventListener('unhandledrejection',function(e){var r=e.reason;send({type:'error',msg:'Promise: '+String(r&&r.message||r)})});window.alert=function(){};window.confirm=function(){return true};window.prompt=function(){return ''};var KC={ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,' ':32,Enter:13};var CD={ArrowLeft:'ArrowLeft',ArrowUp:'ArrowUp',ArrowRight:'ArrowRight',ArrowDown:'ArrowDown',' ':'Space',Enter:'Enter'};function fire(t,k,rep){var a=document.activeElement;var tg=a&&a!==document.documentElement?a:(document.body||document);tg.dispatchEvent(new KeyboardEvent(t,{key:k,code:CD[k],keyCode:KC[k],which:KC[k],repeat:!!rep,bubbles:true,cancelable:true}))}var held={};function down(k){if(held[k])return;fire('keydown',k);held[k]=setInterval(function(){fire('keydown',k,true)},130)}function up(k){if(!held[k])return;clearInterval(held[k]);delete held[k];fire('keyup',k)}function tap(k){fire('keydown',k);setTimeout(function(){fire('keyup',k)},90)}window.addEventListener('message',function(e){var d=e.data||{};if(!d.ap)return;if(d.type==='down')down(d.key);if(d.type==='up')up(d.key);if(d.type==='tap')tap(d.key);if(d.type==='settings'){window.ANYPLAY.speed=d.speed;window.ANYPLAY.reduceMotion=d.reduceMotion}});window.addEventListener('load',function(){send({type:'ready'});if(!S.autotest)return;var keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '];var n=0;setTimeout(function(){tap(' ');var iv=setInterval(function(){tap(keys[Math.floor(Math.random()*keys.length)]);if(++n>=25){clearInterval(iv);setTimeout(function(){tap(' ');setTimeout(function(){send({type:'done',nodes:document.body?document.body.getElementsByTagName('*').length:0,canvases:document.getElementsByTagName('canvas').length})},400)},300)}},150)},700)})})();";
+
+const KIT = await fetch('kit.js').then(r => r.ok ? r.text() : '').catch(() => '');
+const KIT3D = await fetch('kit3d.js').then(r => r.ok ? r.text() : '').catch(() => '');
+const MAP3D = '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}<\/script>';
+
+let RACE3D = '';
+async function race3d(cfg) {
+  if (!RACE3D) RACE3D = await fetch('games/race3d.html').then(r => r.ok ? r.text() : '').catch(() => '');
+  if (!RACE3D) return '';
+  return RACE3D.replace('<head>', '<head><script>window.GAME_CONFIG=' + JSON.stringify(cfg).replace(/</g, '\\u003c') + '<\/script>');
+}
 
 function inject(code, opts) {
-  const b = '<script>' + BRIDGE.replace('__S__', JSON.stringify(opts)) + '<\/script>';
+  let b = '<script>' + BRIDGE.replace('__S__', JSON.stringify({ lang, ...opts })) + '<\/script><script>' + KIT + '<\/script>';
+  if (/\bK3\./.test(code) && !/importmap/.test(code)) b += '<script>window.K3={ready:new Promise(function(r){window.__k3ready=r})}<\/script>' + MAP3D + '<script type="module">' + KIT3D + '<\/script>';
   if (/<head[^>]*>/i.test(code)) return code.replace(/<head[^>]*>/i, m => m + b);
   if (/<html[^>]*>/i.test(code)) return code.replace(/<html[^>]*>/i, m => m + '<head>' + b + '</head>');
   return b + code;
@@ -155,14 +168,14 @@ function runTest(code) {
       done = true;
       window.removeEventListener('message', onMsg);
       f.remove();
-      if (!stats) errors.push('The game did not respond within 9 seconds. It may be frozen or have an infinite loop');
+      if (!stats) errors.push('The game did not finish loading and responding in time. It may be frozen, have an infinite loop, or a script error');
       else if (stats.nodes < 3 && stats.canvases === 0) errors.push('Nothing was drawn on the screen');
       resolve([...new Set(errors)].slice(0, 8));
     }
     window.addEventListener('message', onMsg);
     f.srcdoc = inject(code, { autotest: true, speed: 1, reduceMotion: true });
     document.body.appendChild(f);
-    setTimeout(() => finish(null), 9000);
+    setTimeout(() => finish(null), /\bK3\./.test(code) ? 20000 : 9000);
   });
 }
 
@@ -180,8 +193,16 @@ async function buildGame(plan, idea, id) {
   try {
     setStep(0, 'done');
     setStep(1, 'on', t('nWriting'));
-    let { code } = await api('build', { plan });
+    const is3d = gkey(plan.genre) === 'race';
+    let code = is3d ? await race3d({ title: plan.title, sub: plan.oneLine, carColor: /^#[0-9a-f]{6}$/i.test(plan.color || '') ? plan.color : '#c4161c', goal: Math.max(1500, (plan.minutes || 3) * 1000) }) : '';
+    if (!code) code = (await api('build', { plan })).code;
     setStep(1, 'done');
+    if (is3d && code.includes('GAME_CONFIG')) {
+      [2, 3].forEach(i => setStep(i, 'done'));
+      setStep(4, 'on', t('nCover'));
+      try { const c = await api('cover', { plan }); if (c.svg) covers[id || '_new'] = c.svg; } catch {}
+      return finishGame(plan, idea, id, code, 10);
+    }
 
     setStep(2, 'on', t('nTesting'));
     let errors = await runTest(code);
@@ -211,6 +232,17 @@ async function buildGame(plan, idea, id) {
 
     setStep(4, 'on', t('nCover'));
     try { const c = await api('cover', { plan }); if (c.svg) { covers[id || '_new'] = c.svg; } } catch {}
+    return finishGame(plan, idea, id, code, score);
+  } catch (e) {
+    $('#ldNote').textContent = t('nFail') + e.message;
+    await new Promise(r => setTimeout(r, 2500));
+    throw e;
+  } finally {
+    $('#loader').classList.add('hidden');
+  }
+}
+
+function finishGame(plan, idea, id, code, score) {
     const g = {
       id: id || 'g-' + Date.now().toString(36),
       title: plan.title, oneLine: plan.oneLine, genre: gkey(plan.genre),
@@ -225,13 +257,6 @@ async function buildGame(plan, idea, id) {
     setStep(4, 'done');
     renderAll();
     return g;
-  } catch (e) {
-    $('#ldNote').textContent = t('nFail') + e.message;
-    await new Promise(r => setTimeout(r, 2500));
-    throw e;
-  } finally {
-    $('#loader').classList.add('hidden');
-  }
 }
 
 function openSheet(html) {
@@ -315,6 +340,15 @@ async function playById(id) {
   const g = allGames().find(x => x.id === id);
   if (!g) return;
   if (g.code) return openGame(games.find(x => x.id === id) || g);
+  if (id === 'seed-race') {
+    const code = await race3d({ title: g.title, sub: g.oneLine });
+    if (code) {
+      const s = { ...SEEDS.find(x => x.id === id), title: g.title, oneLine: g.oneLine, code, plays: 0, createdAt: Date.now() };
+      games = [s, ...games.filter(x => x.id !== id)];
+      save('ap-games', games);
+      return openGame(s);
+    }
+  }
   startCreate(g.idea, g.id);
 }
 
@@ -407,7 +441,7 @@ document.addEventListener('click', async e => {
   if (b.id === 'camRe') return face?.recalibrate();
   if (b.id === 'pSave' && current) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([current.code], { type: 'text/html' }));
+    a.href = URL.createObjectURL(new Blob([inject(current.code, { speed: profile.speed, reduceMotion: profile.reduceMotion })], { type: 'text/html' }));
     a.download = (current.title || 'game').replace(/[\\/:*?"<>|\s]+/g, '-') + '.html';
     a.click();
     return;
@@ -417,6 +451,12 @@ document.addEventListener('click', async e => {
     try { const { text } = await api('explain', { code: current.code }); openSheet(`<h3>${t('exT')}</h3><div class="explain">${esc(text)}</div><div class="two"><button class="b bo" data-close>${t('close')}</button></div>`); }
     catch (err) { openSheet(`<h3>${t('exFail')}</h3><p class="d">${esc(err.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`); }
   }
+});
+
+window.addEventListener('message', e => {
+  const d = e.data || {};
+  if (!d.ap || d.type !== 'cover' || !current || e.source !== $('#frame').contentWindow) return;
+  if (typeof d.img === 'string' && d.img.startsWith('data:image/jpeg') && d.img.length < 200000) { covers[current.id] = d.img; save('ap-covers', covers); }
 });
 
 $('#sheetBg').addEventListener('click', e => { if (e.target.id === 'sheetBg') closeSheet(); });
