@@ -332,9 +332,20 @@ const ART_STYLE = {
 async function art(plan) {
   if (!imageModels.length) await discover();
   const style = ART_STYLE[plan?.engine] || ART_STYLE.ui;
-  const prompt = `Vertical 9:16 illustration for a mobile game titled "${plan?.title || ''}". Theme: ${plan?.oneLine || ''}. Setting and mood: ${plan?.goal || ''}. Style: ${style}. Show the place and key objects of the game as an empty scene. Absolutely no text, no letters, no logos, no UI, no watermark, no people, no faces.`;
-  const list = [process.env.GEMINI_IMAGE_MODEL, goodImg, ...imageModels].filter(Boolean);
+  const prompt = `Vertical 9:16 illustration for a mobile game titled "${plan?.title || ''}". Theme: ${plan?.oneLine || ''}. Setting and mood: ${plan?.goal || ''}. Style: ${style}, award-winning professional concept art, highly detailed, soft volumetric light, harmonious limited color palette, strong focal point in the upper half, calm empty space in the lower half for game buttons. Show the place and key objects of the game as an empty scene. Absolutely no text, no letters, no logos, no UI, no watermark, no people, no faces.`;
   let last = 'no image model';
+  if (process.env.OPENAI_API_KEY) {
+    const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 150000);
+    try {
+      const r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.OPENAI_API_KEY }, body: JSON.stringify({ model: process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1', prompt, size: '1024x1536', quality: process.env.OPENAI_IMAGE_QUALITY || 'medium', n: 1 }) });
+      const d = await r.json().catch(() => ({}));
+      const b = d.data && d.data[0];
+      if (b && b.b64_json) return 'data:image/png;base64,' + b.b64_json;
+      if (b && b.url) { const im = await fetch(b.url); const buf = Buffer.from(await im.arrayBuffer()); return 'data:image/png;base64,' + buf.toString('base64'); }
+      last = 'openai ' + r.status + ' ' + JSON.stringify(d.error || {}).slice(0, 160);
+    } catch (e) { last = 'openai ' + e.name; } finally { clearTimeout(tm); }
+  }
+  const list = [process.env.GEMINI_IMAGE_MODEL, goodImg, ...imageModels].filter(Boolean);
   for (const model of [...new Set(list)].slice(0, 4)) {
     for (const cfg of [{ responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '9:16' } }, { responseModalities: ['TEXT', 'IMAGE'] }]) {
       const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 90000);
@@ -376,7 +387,7 @@ export default async function handler(req, res) {
       const r = await call(m, 'Reply with OK', 'ping', false, false, 20000);
       out.push({ model: m, status: r.status || 200, ms: Date.now() - t0, note: r.ok ? 'OK' : (await r.text()).slice(0, 120) });
     }
-    return res.json({ key: !!process.env.GEMINI_API_KEY, found: (found || []).slice(0, 12), image: imageModels, test: out });
+    return res.json({ key: !!process.env.GEMINI_API_KEY, openai: !!process.env.OPENAI_API_KEY, found: (found || []).slice(0, 12), image: imageModels, test: out });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 돼요' });
   try {
