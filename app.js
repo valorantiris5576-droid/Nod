@@ -2,6 +2,7 @@ import { FaceControl } from './face.js';
 import { T, LANGS, SPEECH, SEED_TEXT } from './i18n.js';
 import { FIREBASE } from './auth-config.js';
 import { runTest, testerMain } from './tester.js';
+import { makeGame } from './maker.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -299,61 +300,24 @@ function setStep(i, state, note) {
   if (note !== undefined) $('#ldNote').textContent = note;
 }
 
-async function buildGame(plan, idea, id) {
+async function buildGame(plan, idea, id, crew = {}) {
   $('#steps').innerHTML = t('steps').map((s, i) => `<li><span class="n">${i + 1}</span>${s}</li>`).join('');
   $('#ldTitle').textContent = plan.title || t('ldMaking');
   $('#ldNote').textContent = '';
   $('#loader').classList.remove('hidden');
+  const say = (what, n) => {
+    if (what === 'build') setStep(1, 'on', t('nWriting'));
+    if (what === 'test') { setStep(1, 'done'); setStep(2, 'on', t('nTesting')); }
+    if (what === 'judge') { setStep(2, 'done'); setStep(3, 'on', t('nJudging')); }
+    if (what === 'fix') setStep(3, 'on', n == null ? t('nFixing') : t('nBelow', n));
+  };
   try {
     setStep(0, 'done');
-    setStep(1, 'on', t('nWriting'));
-    const look = plan.look || {};
-    const color = /^#[0-9a-f]{6}$/i.test(plan.color || '') ? plan.color : null;
-    const extra = /요리|배달|손님|주문|가게|퍼즐|퀴즈|탐정|대화|스토리|퀘스트|수집|건설|키우|육성|경영|cook|deliver|order|customer|shop|puzzle|quiz|detective|story|quest|build|craft|farm|cocin|entreg|pedido|cliente|料理|配達|注文|客|パズル/i.test([plan.title, plan.oneLine, plan.hook, plan.loop, plan.goal, ...(plan.actions || []).map(a => a.effect)].join(' '));
-    const kind = extra ? '' : plan.template === 'run' ? 'run3d' : plan.template === 'race' ? 'race3d' : '';
-    const cfg = kind === 'run3d' ? { title: plan.title, sub: plan.oneLine, hero: look.hero || 'robot', sky: look.sky || 'sunset', ground: look.ground || 'grass', color: color || '#ff7a1a' }
-      : kind === 'race3d' ? { title: plan.title, sub: plan.oneLine, carColor: color || '#c4161c', sky: look.sky || 'sunset', goal: Math.max(1500, (plan.minutes || 3) * 1000) } : null;
-    let code = kind ? await tpl(kind, cfg) : '';
-    if (!code) code = (await api('build', { plan })).code;
-    setStep(1, 'done');
-    if (kind && code.includes('GAME_CONFIG')) {
-      [2, 3].forEach(i => setStep(i, 'done'));
-      setStep(4, 'done');
-      return finishGame(plan, idea, id, code, 10, kind, cfg);
-    }
-
-    setStep(2, 'on', t('nTesting'));
-    let errors = await testGame(code);
-    if (errors.length) {
-      setStep(2, 'on', t('nFound', errors.length));
-      const fixed = (await api('fix', { code, problems: errors })).code;
-      const again = await testGame(fixed);
-      if (again.length <= errors.length) { code = fixed; errors = again; }
-    }
-    setStep(2, errors.length ? 'fail' : 'done', errors.length ? t('nLeft') : '');
-
-    setStep(3, 'on', t('nJudging'));
-    let score = null;
-    try {
-      let log = errors.log || [], shots = errors.shots || [];
-      for (let round = 0; round < 3; round++) {
-        const j = await api('judge', { plan, idea, code, log: log.join('\n'), shots });
-        if (score === null || j.score > score) score = j.score;
-        if (!((j.score < 8 || j.logic || j.visual || j.fun) && j.problems?.length)) break;
-        if (round === 2) break;
-        setStep(3, 'on', t('nBelow', j.score));
-        const better = (await api('fix', { code, problems: j.problems })).code;
-        const check = await testGame(better);
-        if (check.length > errors.length) break;
-        code = better; errors = check; log = check.log || []; shots = check.shots || [];
-      }
-      setStep(3, 'done', t('nScore', score));
-    } catch {
-      setStep(3, 'fail', t('nSkip'));
-    }
-
-    setStep(4, 'done');
-    return finishGame(plan, idea, id, code, score);
+    const { code, score, made } = await makeGame({ plan, idea, team: crew.team, spent: crew.spent || 0, api, test: testGame, say });
+    console.info('Nod', plan.title, made);
+    [1, 2].forEach(i => setStep(i, 'done'));
+    setStep(3, score === null ? 'fail' : 'done', score === null ? t('nSkip') : t('nScore', score));
+    return finishGame(plan, idea, id, code, score, null, null, made);
   } catch (e) {
     $('#ldNote').textContent = t('nFail') + e.message;
     await new Promise(r => setTimeout(r, 2500));
@@ -363,12 +327,12 @@ async function buildGame(plan, idea, id) {
   }
 }
 
-function finishGame(plan, idea, id, code, score, template, cfg) {
+function finishGame(plan, idea, id, code, score, template, cfg, made) {
     const g = {
       id: id || 'g-' + Date.now().toString(36),
       title: plan.title, oneLine: plan.oneLine, genre: gkey(plan.genre),
       icon: GENRE_ICON[gkey(plan.genre)], pal: id ? (SEEDS.find(s => s.id === id)?.pal ?? 0) : Math.floor(Math.random() * PALETTE.length),
-      tags: ['head', 'touch'], plays: 0, plan, idea, code, score, template: template || null, cfg: cfg || null, lang, createdAt: Date.now()
+      tags: ['head', 'touch'], plays: 0, plan, idea, code, score, template: template || null, cfg: cfg || null, made: made || null, lang, createdAt: Date.now()
     };
     if (id) Object.assign(g, SEEDS.find(s => s.id === id) || {}, { title: plan.title, oneLine: plan.oneLine, plan, code, score, template: template || null, cfg: cfg || null });
     if (covers._new) { covers[g.id] = covers._new; delete covers._new; }
@@ -439,12 +403,13 @@ async function startCreate(idea, id, auto) {
   idea = (idea || '').trim();
   if (!idea) { toast(t('needIdea')); $('#idea').focus(); return; }
   openSheet(`<h3>${t('planning')}</h3><p class="d">${t('planningD')}</p>`);
-  let plan;
-  try { plan = (await api('plan', { idea, profile: profileWords() })).plan; }
+  let plan, crew;
+  const began = Date.now();
+  try { const r = await api('plan', { idea, profile: profileWords() }); plan = r.plan; crew = { team: r.team, spent: Date.now() - began }; }
   catch (e) { openSheet(`<h3>${t('planFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`); return; }
   if (auto) {
     closeSheet();
-    try { const g = await buildGame(plan, idea, id); $('#idea').value = ''; openGame(g); }
+    try { const g = await buildGame(plan, idea, id, crew); $('#idea').value = ''; openGame(g); }
     catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
     return;
   }
@@ -452,7 +417,7 @@ async function startCreate(idea, id, auto) {
   $('#rePlan').onclick = () => startCreate(idea, id);
   $('#doBuild').onclick = async () => {
     closeSheet();
-    try { const g = await buildGame(plan, idea, id); $('#idea').value = ''; openGame(g); }
+    try { const g = await buildGame(plan, idea, id, crew); $('#idea').value = ''; openGame(g); }
     catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
   };
   $$('#sheet [data-pk]').forEach(c => c.onclick = () => { profile[c.dataset.pk] = !profile[c.dataset.pk]; save('ap-profile', profile); c.classList.toggle('on', profile[c.dataset.pk]); });
