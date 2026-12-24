@@ -20,6 +20,27 @@ export const PARTS = {
 K3.ready.then(() => { K3.shooter({ /* 위의 값들 */ }); });
 </script></body></html>
 반드시 특별 규칙을 두 개 이상 직접 만들어 다른 총싸움과 다른 게임으로 만든다. 예를 들어 연속으로 잡으면 무슨 일이 생기는지, 라운드마다 장소가 어떻게 변하는지, 적끼리 무슨 관계인지 정한다.`
+  },
+  swarm: {
+    engine: '2d',
+    when: '위에서 내려다보며 사방에서 몰려오는 적 사이를 누비고, 점점 강해지고, 끝에 대장을 잡는 생존 전투가 핵심일 때(좀비 떼 버티기, 던전 누비기, 떼로 몰려오는 괴물 막기)',
+    doc: `K.swarm({...}) 는 위에서 내려다보는 생존 전투 부품이다. 주인공은 계속 앞으로 걷고 고개로 방향을 돌린다. 무기는 저절로 나가고 입을 벌리면 필살기다. 적 움직임과 공격 예고, 경험치, 레벨업 카드 고르기, 대장, 시작 화면, K.goal, 결과 화면, 다시 하기, 버튼은 부품이 전부 한다. 직접 다시 만들지 않는다.
+넣는 값 (전부 이 게임에 맞게 새로 짓는다):
+- title, sub, goal(대장을 어떻게 하면 이기는지), bossAt(대장이 나오는 초, 60~110), level:'easy'|'normal'|'hard'(주문서 level, 없으면 'normal')
+- place: { floor:'#바닥색', accent:'#강조색', pattern:'grass'|'stones'|'cracks'|'tiles'|'waves', prop:(c,r)=>{ 장소 물건을 (0,0) 가운데에 60px쯤으로 그린다. r은 0~1로 물건마다 다르다 } }
+- hero: { look:'person'|'beast'|'bug'|'robot'|'ghost'|'car', color, skin, hat:'cap'|'horn', speed(110~150), hp(80~130), draw:(c,e,g)=>{ 직접 그릴 때. (0,0)이 몸 가운데, 오른쪽을 보고 40px쯤. e.step으로 다리를 움직인다 } }
+- enemies: 4~6종. { name, look(hero와 같은 값), color, style:'chase'(쫓아옴)|'charge'(빨간 길을 보여 주고 돌진)|'shoot'(멀리서 쏨)|'split'(죽으면 둘로 갈라짐)|'boss'(딱 하나), hp(10~60, boss 700~1200), speed(50~125), damage(8~20), size(0.6~1.4), from(몇 초부터 나오는지), xp(1~4), say(대장 대사), draw }
+- weapons: 4~6개. 첫 번째로 시작한다. { name, text, next(다시 골랐을 때 설명), kind:'bolt'(가까운 적에게 쏨)|'wave'(앞쪽을 크게 벰)|'orbit'(몸 둘레를 돎)|'mine'(지나간 자리에 놓음)|'chain'(여럿에게 튐), damage, every(몇 초마다), pierce, range, color, draw(c)(orbit 모양), use:(g,레벨)=>{} }. use를 쓰면 kind 대신 직접 만든 무기가 나간다. 적어도 하나는 use로 이 게임에만 있는 무기를 만든다.
+- perks: 2~4개. { name, text, give:{ power:.2, haste:.15, speed:.15, magnet:.4, hp:30, heal:40, regen:1 }, use:(g)=>{} }
+- skill: { name, kind:'blast'|'dash'|'slow'|'heal', kills(몇 마리 잡으면 차는지 20~35), use:(g)=>{} }
+- events: 3~5개, 시간 순서. { at:초, say:'큰 안내', sub:'작은 안내', spawn:[적 번호들], ring:적 번호(둥글게 에워쌈), use:(g)=>{} }
+- 특별 규칙(선택): onStart(g), onKill(e,g), onHurt(d,g), onSkill(g), update(dt,g), think(e,dt,g)(true를 돌려주면 기본 움직임 대신 직접 움직임), drawGround(c,g)(바닥 위에 그리기, 세계 좌표), drawOver(c,g)(화면 위에 그리기)
+- g에서 쓸 수 있는 것: g.enemies, g.near(거리), g.hurt(적,피해), g.blast(x,y,반지름,피해), g.shot(방향 라디안,{damage,speed,pierce,life,color}), g.spawn(적 번호,x,y), g.heal(수), g.xp(수), g.charge(0~1), g.slow(초), g.say('큰 글자','작은 글자'), g.burst(x,y,색), g.state(x, y, dir, hp, max, t, lv, kills, combo). 적 하나: e.x, e.y, e.d(종류), e.hp, e.max, e.state.
+코드 모양:
+<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+K.swarm({ /* 위의 값들 */ });
+</script></body></html>
+주인공, 대장, 장소 물건은 되도록 draw와 prop으로 직접 그려 이 게임만의 모습을 만든다(굵은 #1d1b18 테두리와 단색). 특별 규칙을 두 개 이상 직접 만든다.`
   }
 };
 
@@ -32,6 +53,7 @@ export const partSys = name => `너는 혼자서 작은 게임을 꾸준히 만�
 ${PARTS[name].doc}
 
 만드는 법:
+- 주문서의 goalTarget은 부품이 알아서 센다. 상점과 레벨업의 값은 고민이 되게 조절한다.
 - 주문서의 want와 must를 하나씩 확인하며 전부 게임에 넣는다. 부품에 없는 요소는 특별 규칙으로 직접 만든다.
 - 이름은 전부 새로 짓고 진짜 있을 법하게 쓴다. 실제 게임의 이름, 캐릭터, 무기 이름은 쓰지 않는다. "전설의", "어둠의", "궁극" 같은 흔한 말과 이모지는 쓰지 않는다.
 - 색은 주문서 style.colors와 그 밝고 어두운 색으로 맞춘다. 적과 배경은 밝기가 확실히 달라야 한다.

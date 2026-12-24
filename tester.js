@@ -124,7 +124,7 @@ export function testerMain() {
 
   // 키트에 없는 기능을 지어내서 부르는 실수 찾기 (AI가 자주 한다)
   function inventions() {
-    var src = [].map.call(document.scripts, function (x) { return x.textContent; }).filter(function (x) { return !/__bridge/.test(x) && !/window\.K = |K3\.setup = /.test(x); }).join('\n');
+    var src = [].map.call(document.scripts, function (x) { return x.textContent; }).filter(function (x) { return !/__bridge/.test(x) && !/window\.K = |K3\.setup = |K\.swarm = /.test(x); }).join('\n');
     var seen = {}, m, re = /\b(K3?)\.(?:(draw|fx|sfx|bg|ui)\.)?([A-Za-z_]\w*)\s*\(/g;
     while ((m = re.exec(src))) {
       var base = window[m[1]], o = m[2] ? base && base[m[2]] : base, name = m[0].replace(/\s*\($/, '');

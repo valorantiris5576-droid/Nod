@@ -271,6 +271,7 @@ const BRIDGE = '(' + bridgeMain.toString() + ')(__S__);';
 const KIT = await fetch('kit.js').then(r => r.ok ? r.text() : '').catch(() => '');
 const KIT3D = await fetch('kit3d.js').then(r => r.ok ? r.text() : '').catch(() => '');
 const KITSHOOT = await fetch('kit-shoot.js').then(r => r.ok ? r.text() : '').catch(() => '');
+const KITSWARM = await fetch('kit-swarm.js').then(r => r.ok ? r.text() : '').catch(() => '');
 const MAP3D = '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}<\/script>';
 
 const TPL = {};
@@ -285,6 +286,7 @@ function inject(code, opts) {
   code = String(code || '').replace(/<script[^>]*\ssrc=["']https?:\/\/[^"']*["'][^>]*>\s*<\/script>/gi, '');
   if (!KIT) toast('kit.js missing');
   let b = '<script>' + BRIDGE.replace('__S__', JSON.stringify({ lang, ...opts })) + '<\/script><script>' + KIT + '<\/script>';
+  if (/\bK\.swarm\b/.test(code)) b += '<script>' + KITSWARM + '<\/script>';
   if (/\bK3\./.test(code) && !/importmap/.test(code)) b += '<script>window.K3={ready:new Promise(function(r){window.__k3ready=r})}<\/script>' + MAP3D + '<script type="module">' + KIT3D + (/\bK3\.shooter\b/.test(code) ? '\n' + KITSHOOT : '') + '<\/script>';
   if (opts?.autotest) b += '<script>(' + testerMain.toString() + ')();<\/script>';
   if (/<head[^>]*>/i.test(code)) return code.replace(/<head[^>]*>/i, m => m + b);
