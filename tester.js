@@ -12,7 +12,7 @@ export function testerMain() {
   function txt(el) { return (el && (el.innerText || el.textContent) || '').replace(/\s+/g, ' ').trim(); }
   function over() { return document.querySelector('.k-ov'); }
   function snap() {
-    var s = [].map.call(document.querySelectorAll('.k-chip,.k-goal,.u-stat,.u-big,.u-say b,.u-goal,.u-news,.u-story,.u-seg .on,.u-item.on,.u-btn small,.u-card h3'), txt).join(' | ');
+    var s = [].map.call(document.querySelectorAll('.k-chip,.k-goal,.u-stat,.u-big,.u-say b,.u-goal,.u-news,.u-story,.u-seg .on,.u-item.on,.u-btn small,.u-card h3,.k-pick .on b'), txt).join(' | ');
     if (/\bNaN\b|\bundefined\b|\[object /.test(s)) bug('Broken value on screen (NaN / undefined): ' + s.slice(0, 160));
     return s.slice(0, 320);
   }
@@ -49,6 +49,11 @@ export function testerMain() {
     if (three) { var out = {}; if (window.K3 && K3.scene) K3.scene.children.forEach(function (o) { out[o.uuid] = o.position.x * 40; }); return Promise.resolve(out); }
     watchCanvas();
     return new Promise(function (r) { onFrame = r; setTimeout(function () { if (onFrame === r) { onFrame = rec = null; r({}); } }, 400); });
+  }
+  // 카드 고르기(무기, 레벨업)가 떠 있으면 골라서 넘기고, 걷는 장면이면 싸움이 시작될 때까지 기다린다
+  async function ready() {
+    for (var i = 0; i < 3 && document.querySelector('.k-pick'); i++) { await wait(520); B.tap(' '); await wait(120); if (i === 2 && document.querySelector('.k-pick')) bug('The choice cards (K.choose) do not close with Space'); }
+    await until(function () { return !K.busy || over() || document.querySelector('.k-pick'); }, 5000);
   }
   async function steer() {
     var went = {}, order = ['ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft'], before = still();
@@ -144,13 +149,23 @@ export function testerMain() {
     var ui = document.querySelector('.k-ui');
     if (ui) { await pressAll(); await shot('playing'); }
     else {
+      await ready();
       var headOk = await steer(), mouthOk = await mouth();
       var own = [].some.call(document.scripts, function (x) { return x !== document.scripts[0] && !/__bridge/.test(x.textContent) && !/window\.K = /.test(x.textContent) && /keydown/.test(x.textContent); });
       if (!own && !Object.keys(asked).length) bug('The game never reads any key: use K.down / K.pressed so the head (ArrowLeft/ArrowRight) and mouth (Space) can play it');
       else if (!headOk && !mouthOk) bug('The controls do nothing: turning the head (ArrowLeft/ArrowRight) and opening the mouth (Space) change nothing on the screen');
       else if (!headOk && (asked.ArrowLeft || asked.ArrowRight)) bug('ArrowLeft/ArrowRight are read by the code but nothing on the screen reacts to them');
+      // 부품으로 만든 게임은 부품이 아는 방법으로 사람처럼 6초쯤 싸워 본다
+      for (var end = performance.now() + 6000, held = '', shotAt = end - 2500; typeof K.bot === 'function' && performance.now() < end && !over();) {
+        if (document.querySelector('.k-pick')) await ready();
+        var want = K.bot() || '';
+        if (want !== held) { if (held) B.up(held); held = want === ' ' ? '' : want; if (want === ' ') B.tap(' '); else if (want) B.down(want); }
+        if (shotAt && performance.now() > shotAt) { shotAt = 0; await shot('playing'); }
+        await wait(60);
+        if (performance.now() >= end && held) B.up(held);
+      }
       window.ANYPLAY.speed = 2;
-      for (var j = 0; j < 9 && !over(); j++) { var k = j % 3 === 2 ? ' ' : Math.random() < .5 ? 'ArrowLeft' : 'ArrowRight'; B.tap(k); await wait(230); if (j === 5) await shot('playing'); }
+      for (var j = 0; j < 9 && !over() && !K.bot; j++) { var k = j % 3 === 2 ? ' ' : Math.random() < .5 ? 'ArrowLeft' : 'ArrowRight'; B.tap(k); await wait(230); if (j === 5) await shot('playing'); if (document.querySelector('.k-pick')) await ready(); }
       window.ANYPLAY.speed = 1;
       log('After play: ' + snap());
     }

@@ -431,6 +431,27 @@
     });
   };
 
+  // 카드 고르기: 무기 사기, 레벨업, 주인공 고르기, 갈림길. 좌우로 옮기고 스페이스로 고른다. 번호를 돌려준다
+  K.choose = function (o) {
+    build();
+    if (!K.choose.css) { K.choose.css = 1; var st = document.createElement('style'); st.textContent = ".k-pick{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(20,18,15,.5);padding:0 14px 104px}.k-pick h3{font-weight:400;font-size:30px;color:#fffaf0;text-shadow:0 2px 0 #1d1b18}.k-pick p{font-size:21px;color:var(--pop);text-shadow:0 2px 0 #1d1b18;margin-bottom:10px}.k-pick button{display:flex;align-items:center;gap:12px;width:100%;min-height:74px;margin-top:8px;padding:10px 14px;border:0;border-left:8px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);font-family:inherit;text-align:left}.k-pick button>span{flex:1;min-width:0}.k-pick b{display:block;font-weight:400;font-size:24px;word-break:keep-all}.k-pick small{display:block;font-size:17px;color:var(--dim);word-break:keep-all}.k-pick em{font-style:normal;font-size:22px;color:var(--pop)}.k-pick .on{border-left-color:var(--main-ink);background:var(--main);color:var(--main-ink)}.k-pick .on small,.k-pick .on em{color:var(--main-ink)}.k-pick .no{opacity:.45}"; document.head.appendChild(st); }
+    var cards = (o.cards || []).slice(0, 5); if (!cards.length) return Promise.resolve(0);
+    return new Promise(function (res) {
+      var el = document.createElement('div'), at = Math.max(0, cards.findIndex(function (c) { return !c.off; })), t0 = performance.now(), done = false;
+      el.className = 'k-pick'; paint(el);
+      el.innerHTML = '<h3>' + clean(o.title) + '</h3>' + (o.sub ? '<p>' + clean(o.sub) + '</p>' : '') + cards.map(function (c, i) { return '<button type="button" data-i="' + i + '" class="' + (c.off ? 'no' : '') + '"><span><b>' + clean(c.name) + '</b><small>' + clean(c.text) + '</small></span>' + (c.price ? '<em>' + clean(c.price) + '</em>' : '') + '</button>'; }).join('');
+      stage.appendChild(el); plog('CHOICE ' + clean(o.title) + ': ' + cards.map(function (c) { return clean(c.name); }).join(' / '));
+      var bs = el.querySelectorAll('button');
+      function show() { [].forEach.call(bs, function (b, i) { b.classList.toggle('on', i === at); }); }
+      function move(d) { do { at = (at + d + cards.length) % cards.length; } while (cards[at].off && cards.some(function (c) { return !c.off; })); K.sfx.click(); show(); }
+      function pick(i) { if (done || cards[i].off) return; done = true; document.removeEventListener('keydown', kd, true); el.remove(); held = {}; hit1 = {}; K.sfx.click(); plog('CHOSE ' + clean(cards[i].name)); res(i); }
+      function kd(e) { if (e.repeat) return; if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') move(-1); else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') move(1); else if (e.key === ' ' || e.key === 'Enter') { if (performance.now() - t0 > 450) pick(at); } else return; e.preventDefault(); }
+      document.addEventListener('keydown', kd, true);
+      [].forEach.call(bs, function (b, i) { b.addEventListener('pointerdown', function (e) { e.preventDefault(); if (!cards[i].off) { at = i; show(); pick(i); } }); });
+      show();
+    });
+  };
+
   var best = {}, saved = (A.best && typeof A.best === 'object') ? A.best : {};
   var PREV = { v: 0, played: false };
   K.best = function (score, id) {
