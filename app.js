@@ -3,7 +3,6 @@ import { T, LANGS, SPEECH, SEED_TEXT } from './i18n.js';
 import { FIREBASE } from './auth-config.js';
 import { runTest, testerMain } from './tester.js';
 import { makeGame } from './maker.js';
-import { coverFor } from './covers.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -19,12 +18,15 @@ const tkey = x => OLD_TAG[x] || x;
 
 const SEEDS = [];
 const FEAT = [
-  { id: 'f-tteok', tpl: 'tteok', genre: 'sim', pal: 2, tags: ['head', 'touch', 'voice'], engine: 'ui',
-    t: { ko: ['분식왕 떡볶이', '맵기와 토핑을 맞춰 3일 안에 맛집 등극'], en: ['Tteokbokki King', 'Nail every spice level and topping to become the top street food spot'], es: ['Rey del Tteokbokki', 'Acierta el picante y los toppings para ser el mejor puesto'], ja: ['トッポッキ王', '辛さとトッピングを合わせて3日で人気店へ'] },
-    scene: 'A cheerful young chef in a red apron lifts a huge steaming pan of glossy red tteokbokki at a busy Korean street food stall at night, a long line of excited customers and a famous food YouTuber filming, warm lantern light, rising steam and sauce bubbles' },
   { id: 'f-stock', tpl: 'stock', genre: 'sim', pal: 1, tags: ['head', 'touch', 'voice'], engine: 'ui',
     t: { ko: ['반지하 탈출 투자', '100만 원으로 30일 안에 한강 뷰까지'], en: ['Basement to Penthouse', 'Turn 1 million won into a river-view home in 30 days'], es: ['Del sótano al ático', 'Convierte 1 millón de wones en una casa con vista al río'], ja: ['半地下から一発逆転', '100万ウォンで30日以内に漢江ビューへ'] },
     scene: 'A young Korean man in a hoodie sits in a tiny dim semi-basement room at night, laptop glowing with green rising stock charts reflected in his wide hopeful eyes, through the small high window you can see the glittering Han River skyline and luxury apartments far away, instant noodles and receipts on the desk, cinematic teal and gold lighting' },
+  { id: 'f-idol', tpl: 'idol', genre: 'grow', pal: 4, tags: ['head', 'touch', 'voice'], engine: 'ui',
+    t: { ko: ['D-100 데뷔 프로젝트', '연습생 4명을 100일 만에 데뷔 무대로'], en: ['D-100 Debut Project', 'Train 4 trainees to their debut stage in 100 days'], es: ['Proyecto Debut D-100', 'Entrena a 4 aprendices para su debut en 100 días'], ja: ['D-100 デビュープロジェクト', '練習生4人を100日でデビューへ'] },
+    scene: 'Four stylish K-pop trainees in matching streetwear practice a powerful dance move in a mirrored practice room late at night, sweat glistening, one of them looking at the mirror with fierce determination, a big D-100 countdown poster blurred on the wall, pink and violet stage lights spilling in' },
+  { id: 'f-tteok', tpl: 'tteok', genre: 'sim', pal: 2, tags: ['head', 'touch', 'voice'], engine: 'ui',
+    t: { ko: ['분식왕 떡볶이', '맵기와 토핑을 맞춰 3일 안에 맛집 등극'], en: ['Tteokbokki King', 'Nail every spice level and topping to become the top street food spot'], es: ['Rey del Tteokbokki', 'Acierta el picante y los toppings para ser el mejor puesto'], ja: ['トッポッキ王', '辛さとトッピングを合わせて3日で人気店へ'] },
+    scene: 'A cheerful young chef in a red apron lifts a huge steaming pan of glossy red tteokbokki at a busy Korean street food stall at night, a long line of excited customers and a famous food YouTuber filming, warm lantern light, rising steam and sauce bubbles' },
   { id: 'f-race', tpl: 'race3d', genre: 'race', pal: 3, tags: ['head', 'touch'], engine: '3d', cfg: { sky: 'sunset', carColor: '#c4161c', goal: 3000 },
     t: { ko: ['노을 고속도로', '노을 속 고속도로를 슈퍼카로 끝까지'], en: ['Sunset Highway', 'Drive a supercar to the end of the sunset highway'], es: ['Autopista al Atardecer', 'Conduce un superdeportivo hasta el final de la autopista'], ja: ['夕焼けハイウェイ', 'スーパーカーで夕焼けの高速道路を走り抜けろ'] },
     scene: 'A glossy red supercar racing at full speed on an empty coastal highway at golden hour, low dramatic camera angle near the wheel, motion blur on the road, orange and pink sunset sky, lens flare, palm trees and ocean' },
@@ -39,10 +41,7 @@ const FEAT = [
     scene: 'A powerful wild horse galloping across a golden grassland at sunset, mane flying, dust and golden light, low camera angle, distant mountains and dramatic clouds' },
   { id: 'f-snow', tpl: 'run3d', genre: 'race', pal: 5, tags: ['head', 'touch'], engine: '3d', cfg: { hero: 'soldier', sky: 'day', ground: 'snow', color: '#3aa0ff', wall: '#2b6cb0', speed: 1.1 },
     t: { ko: ['설산 탈출', '눈보라 치는 설산에서 끝까지 살아남기'], en: ['Snow Peak Escape', 'Survive the blizzard on the snowy mountain'], es: ['Escape de la Montaña', 'Sobrevive a la ventisca en la montaña nevada'], ja: ['雪山脱出', '吹雪の雪山を最後まで生き延びろ'] },
-    scene: 'A mountain rescuer in a bright winter jacket running through deep snow down a steep slope as an avalanche roars behind, pine trees, flying snow, cold blue light with a warm sunbeam breaking through clouds' },
-  { id: 'f-idol', tpl: 'idol', genre: 'grow', pal: 4, tags: ['head', 'touch', 'voice'], engine: 'ui',
-    t: { ko: ['D-100 데뷔 프로젝트', '연습생 4명을 100일 만에 데뷔 무대로'], en: ['D-100 Debut Project', 'Train 4 trainees to their debut stage in 100 days'], es: ['Proyecto Debut D-100', 'Entrena a 4 aprendices para su debut en 100 días'], ja: ['D-100 デビュープロジェクト', '練習生4人を100日でデビューへ'] },
-    scene: 'Four stylish K-pop trainees in matching streetwear practice a powerful dance move in a mirrored practice room late at night, sweat glistening, one of them looking at the mirror with fierce determination, a big D-100 countdown poster blurred on the wall, pink and violet stage lights spilling in' }
+    scene: 'A mountain rescuer in a bright winter jacket running through deep snow down a steep slope as an avalanche roars behind, pine trees, flying snow, cold blue light with a warm sunbeam breaking through clouds' }
 ];
 const GENRES = ['all', 'grow', 'puzzle', 'race', 'sim'];
 
@@ -87,7 +86,7 @@ let featCovers = load('ap-fcov', {});
 function featGames() {
   return FEAT.map(f => {
     const tx = f.t[lang] || f.t.ko;
-    return { id: f.id, feat: true, title: tx[0], oneLine: tx[1], genre: f.genre, pal: f.pal, tags: f.tags, plays: Math.max(plays[f.id] || 0, sharedPlays[f.id] || 0), cover: `art/${f.id}.webp` };
+    return { id: f.id, feat: true, title: tx[0], oneLine: tx[1], genre: f.genre, pal: f.pal, tags: f.tags, plays: Math.max(plays[f.id] || 0, sharedPlays[f.id] || 0), cover: featCovers[f.id] || coverSVG({ id: f.id, title: tx[0], genre: f.genre }), fallback: coverSVG({ id: f.id, title: tx[0], genre: f.genre }) };
   });
 }
 let sharedPlays = {};
@@ -98,52 +97,108 @@ function allGames() {
   const user = list.map(g => {
     const tr = trMap[g.id]?.[lang] || g.tr?.[lang];
     const tx = (g.lang || 'ko') !== lang && tr ? [tr.title, tr.oneLine] : null;
-    const fbk = coverFor(gkey(g.genre));
+    const fbk = coverSVG({ ...g, genre: gkey(g.genre) });
     return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: Math.max(plays[g.id] || 0, sharedPlays[g.id] || 0), fallback: fbk, cover: arts[g.id] && covers[g.id] ? covers[g.id] : g.cover || fbk };
   });
   return [...featGames(), ...user];
 }
 
+function hashN(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return Math.abs(h); }
+const COVER_KIND = { 'seed-idol': 'stage', 'seed-stock': 'chart', 'seed-tteok': 'bowl', 'seed-race': 'road' };
+const COVER_PAL = [['#0b1026', '#3b1d7a', '#ff4fa3'], ['#04140f', '#0f5e4b', '#34d399'], ['#170a05', '#7c2d12', '#fb923c'], ['#0a0f2c', '#1e3a8a', '#fbbf24'], ['#12061f', '#581c87', '#f472b6'], ['#05121c', '#0e4a6b', '#38bdf8'], ['#140d02', '#713f12', '#facc15']];
+function coverSVG(g) {
+  const h = hashN(g.id + (g.title || ''));
+  const kind = COVER_KIND[g.id] || ({ race: 'road', sim: 'chart', grow: 'stage', puzzle: 'grid', action: 'orbit' }[g.genre]) || ['orbit', 'grid', 'wave'][h % 3];
+  const P = g.id === 'seed-idol' ? COVER_PAL[4] : g.id === 'seed-stock' ? COVER_PAL[1] : g.id === 'seed-tteok' ? COVER_PAL[2] : g.id === 'seed-race' ? COVER_PAL[3] : COVER_PAL[h % COVER_PAL.length];
+  const [d, m, a] = P, W = 480, H = 320, u = 'c' + (h % 99999);
+  let art = '';
+  if (kind === 'stage') {
+    art = [0, 1, 2, 3, 4].map(i => { const x = 60 + i * 90; return `<path d="M${x} -10 L${x - 70 + i * 10} ${H} L${x + 70 - i * 10} ${H} Z" fill="url(#${u}b)" opacity="${.18 + (i % 2) * .12}"/>`; }).join('')
+      + `<ellipse cx="240" cy="300" rx="230" ry="40" fill="${a}" opacity=".25" filter="url(#${u}f)"/><rect x="0" y="282" width="480" height="40" fill="${d}" opacity=".7"/>`
+      + Array.from({ length: 26 }, (_, i) => { const x = (hashN(u + i) % 480), y = (hashN(i + u) % 220); return `<circle cx="${x}" cy="${y}" r="${1 + i % 3 * .6}" fill="#fff" opacity="${.25 + (i % 4) * .15}"/>`; }).join('');
+  } else if (kind === 'chart') {
+    let pts = [], v = 230; for (let i = 0; i <= 16; i++) { v += ((hashN(u + 'p' + i) % 60) - 36); v = Math.max(70, Math.min(260, v)); pts.push([i * 30, i === 16 ? 80 : v]); }
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+    art = Array.from({ length: 6 }, (_, i) => `<line x1="0" x2="480" y1="${40 + i * 50}" y2="${40 + i * 50}" stroke="#fff" opacity=".06"/>`).join('')
+      + `<path d="${line} L480 320 L0 320 Z" fill="url(#${u}b)" opacity=".55"/><path d="${line}" fill="none" stroke="${a}" stroke-width="4" stroke-linejoin="round" filter="url(#${u}g)"/><circle cx="480" cy="80" r="9" fill="#fff"/><circle cx="480" cy="80" r="22" fill="${a}" opacity=".3"/>`;
+  } else if (kind === 'bowl') {
+    art = `<circle cx="240" cy="190" r="128" fill="${a}" opacity=".18" filter="url(#${u}f)"/>`
+      + [120, 96, 70].map((r, i) => `<circle cx="240" cy="190" r="${r}" fill="none" stroke="${i ? a : '#fff'}" stroke-width="${i ? 2 : 6}" opacity="${i ? .35 : .9}"/>`).join('')
+      + `<circle cx="240" cy="190" r="92" fill="url(#${u}b)" opacity=".85"/>`
+      + [0, 1, 2].map(i => `<path d="M${200 + i * 40} 70 C ${180 + i * 40} 40, ${225 + i * 40} 30, ${205 + i * 40} 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".35" filter="url(#${u}f2)"/>`).join('');
+  } else if (kind === 'road') {
+    art = `<circle cx="240" cy="150" r="70" fill="${a}" filter="url(#${u}g)"/><circle cx="240" cy="150" r="130" fill="${a}" opacity=".18" filter="url(#${u}f)"/><rect x="0" y="160" width="480" height="160" fill="${d}"/>`
+      + `<path d="M210 160 L60 320 L420 320 L270 160 Z" fill="#111827"/><path d="M238 160 L230 320 L250 320 L242 160 Z" fill="${a}" opacity=".9"/>`
+      + Array.from({ length: 9 }, (_, i) => { const x = i * 60 - 10, hh = 40 + (hashN(u + 'b' + i) % 70); return x < 150 || x > 300 ? `<rect x="${x}" y="${160 - hh}" width="44" height="${hh}" fill="${d}" opacity=".9"/>` : ''; }).join('')
+      + `<line x1="0" y1="160" x2="480" y2="160" stroke="${a}" stroke-width="2" opacity=".7"/>`;
+  } else if (kind === 'grid') {
+    art = Array.from({ length: 24 }, (_, i) => { const x = 40 + (i % 6) * 70, y = 30 + Math.floor(i / 6) * 70, on = hashN(u + i) % 3 === 0; return `<rect x="${x}" y="${y}" width="56" height="56" rx="14" fill="${on ? a : '#fff'}" opacity="${on ? .85 : .07}"/>`; }).join('');
+  } else if (kind === 'wave') {
+    art = [0, 1, 2, 3].map(i => `<path d="M0 ${150 + i * 35} C 120 ${110 + i * 35}, 300 ${200 + i * 35}, 480 ${140 + i * 35} L480 320 L0 320 Z" fill="${a}" opacity="${.12 + i * .1}"/>`).join('');
+  } else {
+    art = `<circle cx="300" cy="140" r="150" fill="none" stroke="#fff" opacity=".08"/><circle cx="300" cy="140" r="100" fill="none" stroke="#fff" opacity=".12"/><circle cx="300" cy="140" r="58" fill="url(#${u}b)"/><circle cx="${300 + 100 * Math.cos(h)}" cy="${140 + 100 * Math.sin(h)}" r="10" fill="${a}" filter="url(#${u}g)"/><circle cx="${300 + 150 * Math.cos(h * 3)}" cy="${140 + 150 * Math.sin(h * 3)}" r="6" fill="#fff"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs>
+<linearGradient id="${u}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${m}"/><stop offset="1" stop-color="${d}"/></linearGradient>
+<linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></linearGradient>
+<radialGradient id="${u}r" cx=".75" cy=".15" r=".8"><stop offset="0" stop-color="${a}" stop-opacity=".45"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>
+<filter id="${u}f"><feGaussianBlur stdDeviation="30"/></filter><filter id="${u}f2"><feGaussianBlur stdDeviation="3"/></filter><filter id="${u}g"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<linearGradient id="${u}v" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs>
+<rect width="${W}" height="${H}" fill="url(#${u}a)"/><rect width="${W}" height="${H}" fill="url(#${u}r)"/>${art}<rect width="${W}" height="${H}" fill="url(#${u}v)"/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+const LOGO_PAL = [['#fff7c2', '#ffc928', '#ff6a1a', '#6b1d00'], ['#ffffff', '#ff9ce6', '#b14dff', '#3b0764'], ['#eafff3', '#5cffb0', '#00a86b', '#063b25'], ['#fff3b0', '#ffb020', '#ff3d1f', '#6b0f00'], ['#e0f2ff', '#7cc4ff', '#2563eb', '#0b2a6b'], ['#fff1f5', '#ff8fb1', '#e11d48', '#5c0a24']];
+const SEED_LOGO = { 'seed-idol': 1, 'seed-stock': 2, 'seed-tteok': 3, 'seed-race': 0 };
+function logoHtml(g) {
+  const t = String(g.title || '').trim(); if (!t) return '';
+  const p = LOGO_PAL[SEED_LOGO[g.id] ?? (hashN(g.id) % LOGO_PAL.length)];
+  const words = t.split(/\s+/); let l1 = t, l2 = '';
+  if (t.length > 5 && words.length > 1) { let best = 1, diff = 1e9; for (let i = 1; i < words.length; i++) { const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length); if (d < diff) { diff = d; best = i; } } l1 = words.slice(0, best).join(' '); l2 = words.slice(best).join(' '); }
+  const longest = Math.max(l1.length, l2.length), fs = Math.max(17, Math.min(34, Math.round(150 / Math.max(3, longest))));
+  const line = s => `<span class="lg-w"><span class="lg-o">${esc(s)}</span><span class="lg-f">${esc(s)}</span></span>`;
+  return `<div class="cv-logo" style="--a:${p[0]};--b:${p[1]};--c:${p[2]};--sh:${p[3]};font-size:${fs}px">${line(l1)}${l2 ? '<br>' + line(l2) : ''}</div>`;
+}
+
 function fmt(n) { try { return new Intl.NumberFormat(lang, { notation: 'compact' }).format(n || 0); } catch { return String(n || 0); } }
 
-function cardArt(g) {
+function cardArt(g, mini) {
+  const [bg, ink] = PALETTE[(g.pal ?? 0) % PALETTE.length];
+  const count = `<span class="cnt">${icon('eye')}${fmt(g.plays)}</span>`;
   const src = g.cover || '';
   const fb = g.fallback && g.fallback !== src ? ` onerror="this.onerror=null;this.src='${g.fallback.replace(/'/g, '%27')}'"` : '';
-  return `<div class="art">${src ? `<img alt="" loading="lazy" src="${src}"${fb}>` : icon('game')}</div>`;
+  const pic = src ? `<img alt="" src="${src}"${fb}>` : icon(g.icon || 'game');
+  return `<div class="art" style="background:${bg};color:${ink}">${pic}${mini ? '' : count}</div>`;
 }
 
-function metaLine(g) {
-  const ways = g.tags.map(x => t('tag_' + x)).join(', ');
-  return g.plays ? `${ways} · ${t('playsN', fmt(g.plays))}` : ways;
-}
 function renderHome() {
   $('#pills').innerHTML = GENRES.map(x => `<button class="pill ${x === genre ? 'on' : ''}" data-g="${x}">${t('g_' + x)}</button>`).join('');
   const list = allGames().filter(g => genre === 'all' || g.genre === genre);
   $('#homeGrid').innerHTML = list.length ? list.map(g => `
-    <button class="card" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><p class="meta">${metaLine(g)}</p></div></button>`).join('')
+    <button class="card" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><div class="tags">${g.tags.map(x => `<span class="tag">${t('tag_' + x)}</span>`).join('')}</div></div></button>`).join('')
     : allGames().length ? `<p class="d">${t('emptyGenre')}</p>`
-    : `<div class="empty-home"><p class="t">${t('homeEmptyT')}</p><p class="d">${t('homeEmptyD')}</p><button class="b bo" id="heroPick2">${t('homeEmptyB')}</button></div>`;
+    : `<div class="empty-home"><svg viewBox="0 0 120 90" class="eh-art"><defs><linearGradient id="ehg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a45"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><rect x="14" y="18" width="92" height="56" rx="16" fill="none" stroke="url(#ehg)" stroke-width="3"/><circle cx="40" cy="46" r="7" fill="url(#ehg)"/><rect x="62" y="40" width="10" height="10" rx="3" fill="#FFD25A"/><rect x="76" y="40" width="10" height="10" rx="3" fill="#ff7a45" opacity=".7"/><path d="M52 8l4 8M68 8l-4 8" stroke="#FFD25A" stroke-width="3" stroke-linecap="round"/></svg><p class="t">${t('homeEmptyT')}</p><p class="d">${t('homeEmptyD')}</p><button class="b bo" id="heroPick2">${t('homeEmptyB')}</button></div>`;
 }
 
 function renderFind() {
   const all = allGames();
-  const shelf = list => list.slice(0, 8).map(g => `<button class="mini" data-play="${g.id}">${cardArt(g)}<p class="t">${esc(g.title)}</p></button>`).join('');
-  const by = tag => all.filter(g => g.feat && g.tags.includes(tag));
-  const made = all.filter(g => !g.feat);
-  $('#headRow').innerHTML = shelf(by('head').filter(g => !g.tags.includes('voice')));
-  $('#voiceRow').innerHTML = shelf(by('voice'));
-  $('#newRow').innerHTML = shelf(made);
-  $('#newBox').style.display = made.length ? '' : 'none';
+  const played = !isGuest() && all.some(g => g.plays > 0);
+  const mine = profile.head || profile.mouth || profile.blink ? 'head' : 'touch';
+  const fit = all.filter(g => (g.tags || []).includes(mine)).sort((a, b) => a.plays - b.plays);
+  const mini = g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`;
+  $('#fitRow').innerHTML = isGuest() ? `<div class="empty"><p class="t">${t('fitGuestT')}</p><p class="d">${t('fitGuestD')}</p><button class="b bo" id="login3">${t('loginBtn')}</button></div>`
+    : played ? fit.slice(0, 6).map(mini).join('')
+    : `<div class="empty"><p class="t">${t('fitEmptyT')}</p><p class="d">${t('fitEmptyD')}</p><button class="b bo" data-t="home">${t('fitEmptyB')}</button></div>`;
   $('#frT').textContent = isGuest() ? t('guestT') : t('friendsNoneT');
   $('#frD').textContent = isGuest() ? t('guestD') : t('friendsNoneD');
   $('#login2').style.display = isGuest() ? '' : 'none';
+  $('#likeRow').innerHTML = `<div class="empty"><p class="t">${t('likeEmptyT')}</p><p class="d">${t('likeEmptyD')}</p></div>`;
 }
 
 function renderMake() {
-  $('#ideaList').innerHTML = t('hfIdeas').slice(0, 4).map(x => `<button class="idea" data-hfidea="${esc(x)}"><span>${esc(x)}</span>${icon('chevron')}</button>`).join('');
   const mine = games.filter(g => !g.id.startsWith('seed-'));
   $('#myCount').textContent = mine.length ? t('count', mine.length) : '';
-  $('#myRow').innerHTML = mine.map(g => `<button class="mini" data-play="${g.id}">${cardArt(g)}<p class="t">${esc(g.title)}</p></button>`).join('') +
+  $('#myRow').innerHTML = mine.map(g => `<button class="mini" data-play="${g.id}">${cardArt(g, true)}<p class="t">${esc(g.title)}</p></button>`).join('') +
     `<button class="mini add" id="focusIdea"><div class="art">${icon('plus')}</div><p class="t">${t('newGame')}</p></button>`;
 }
 
@@ -153,7 +208,7 @@ function renderMe() {
   $('#guestBox').style.display = isGuest() ? '' : 'none';
   const hs = $('#hfState'); if (hs) { hs.textContent = profile.handsFree ? 'ON' : 'OFF'; hs.classList.toggle('on', !!profile.handsFree); }
   const vs = $('#voState'); if (vs) { vs.textContent = profile.voice ? 'ON' : 'OFF'; vs.classList.toggle('on', !!profile.voice); }
-  const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover">` : '<img src="art/nod.svg" alt="" style="width:84%">';
+  const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : '<svg class="i ic32"><use href="#i-user"/></svg>';
   $('#logoutBtn').style.display = isGuest() ? 'none' : '';
   $('#langN').textContent = (LANGS.find(([k]) => k === lang) || LANGS[0])[1];
   $('#mineN').textContent = games.filter(g => !g.id.startsWith('seed-')).length;
@@ -167,9 +222,15 @@ function applyLang() {
   $$('[data-title]').forEach(el => { el.title = t(el.dataset.title); });
 }
 
-const LCODE = { ko: '한', en: 'EN', es: 'ES', ja: '日' };
+const FLAGS = {
+  ko: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="5" fill="#cd2e3a"/><path d="M10 10a5 5 0 0 0 10 0a2.5 2.5 0 0 0-5 0a2.5 2.5 0 0 1-5 0z" fill="#0047a0"/><g stroke="#000" stroke-width="1.1"><path d="M4 4.5l2.5-2M5 5.5l2.5-2M6 6.5l2.5-2M22 13.5l2.5 2M23 12.5l2.5 2M21.5 15l2.5 2M4 15.5l2.5 2M6 13.5l2.5 2M22.5 4l2.5 2M21.5 5l2.5 2"/></g></svg>',
+  en: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#b22234"/><g fill="#fff"><rect y="1.54" width="30" height="1.54"/><rect y="4.62" width="30" height="1.54"/><rect y="7.7" width="30" height="1.54"/><rect y="10.78" width="30" height="1.54"/><rect y="13.86" width="30" height="1.54"/><rect y="16.94" width="30" height="1.54"/></g><rect width="13" height="10.8" fill="#3c3b6e"/></svg>',
+  es: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#aa151b"/><rect y="5" width="30" height="10" fill="#f1bf00"/></svg>',
+  ja: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>'
+};
+const LCODE = { ko: 'KR', en: 'EN', es: 'SP', ja: 'JP' };
 function renderLang() {
-  $('#langbar').innerHTML = ['ko', 'en', 'es', 'ja'].map(k => `<button class="lb ${k === lang ? 'on' : ''}" data-langpick="${k}" aria-label="${LANGS.find(l => l[0] === k)[1]}">${LCODE[k]}</button>`).join('');
+  $('#langbar').innerHTML = ['ko', 'en', 'es', 'ja'].map(k => `<button class="lb ${k === lang ? 'on' : ''}" data-langpick="${k}" aria-label="${LCODE[k]}">${FLAGS[k]}<b>${LCODE[k]}</b></button>`).join('');
 }
 function renderAll() { applyLang(); renderLang(); renderHome(); renderFind(); renderMake(); renderMe(); }
 
@@ -333,7 +394,7 @@ function planHtml(plan) {
   const keyName = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: t('space'), ' ': t('space') };
   const chip = (k, label) => `<button class="chip ${profile[k] ? 'on' : ''}" data-pk="${k}">${label}</button>`;
   return `<h3>${esc(plan.title)}</h3><p class="d">${esc(plan.oneLine)}</p>
-  <p class="lbl">${t('win')}</p><p class="t" >${esc(plan.goal)}</p>
+  <p class="lbl">${t('win')}</p><p class="t" style="font-weight:500">${esc(plan.goal)}</p>
   <p class="lbl">${t('rules')}</p><ul>${(plan.rules || []).map(r => `<li>${esc(r)}</li>`).join('')}</ul>
   <p class="lbl">${t('controls')}</p>${(plan.controls || []).map(c => `<div class="ctl"><span class="key">${keyName[c.key] || esc(c.key)}</span>${esc(c.action)}</div>`).join('')}
   <p class="lbl">${t('myWay')}</p>${chip('head', t('chipHead'))}${chip('mouth', t('chipMouth'))}${chip('blink', t('chipBlink'))}${chip('reduceMotion', t('chipMotion'))}
@@ -559,9 +620,8 @@ function coachShow(i) {
   const btns = st.choose
     ? ['head', 'voice', 'hand'].map((c, x) => `<button class="co-b co-ch ${x ? '' : 'main'}" data-coach="${c}"><svg class="i"><use href="#i-${['face', 'mic', 'hand'][x]}"/></svg><span><b>${t('coach' + c[0].toUpperCase() + c.slice(1))}</b></span></button>`).join('')
     : `<button class="co-b main" data-coach="next">${st.last ? t('coachDone') : t('coachNext')}</button>${st.last ? '' : `<button class="co-skip" data-coach="skip">${t('coachSkip')}</button>`}`;
-  const faces = st.choose ? '<img class="co-faces" src="art/nod-ways.svg" alt="">' : '';
   const cam = st.choose ? `<p class="co-cam ${face?.on ? 'ok' : ''}" id="coCam">${face?.on ? t('camOk') : camFailed ? t('camNo') : t('camWait')}</p>` : '';
-  $('#coCard').innerHTML = `${faces}<div class="co-dots">${dots}</div><p class="co-t">${t('coach' + st.k + 'T')}</p><p class="co-d">${t('coach' + st.k + 'D')}</p>${cam}<div class="co-btns">${btns}</div>`;
+  $('#coCard').innerHTML = `<div class="co-dots">${dots}</div><p class="co-t">${t('coach' + st.k + 'T')}</p><p class="co-d">${t('coach' + st.k + 'D')}</p>${cam}<div class="co-btns">${btns}</div>`;
   setTimeout(coachPlace, 80);
   if (!st.wait) setTimeout(() => navSet($('#coCard .co-b')), 120);
   else navClear();
@@ -645,7 +705,7 @@ async function toggleFace(force) {
   catch (e) {
     camFailed = true;
     const cc = $('#coCam'); if (cc) { cc.textContent = t('camNo'); cc.className = 'co-cam no'; }
-    else if (!coachOn()) toast(t('camFail') + (e.name === 'NotAllowedError' ? t('camPerm') : e.message));
+    else toast(t('camFail') + (e.name === 'NotAllowedError' ? t('camPerm') : e.message));
     toggleFace(false);
   }
 }
@@ -869,7 +929,7 @@ async function doRemix(text) {
     const nid = 'g-' + Date.now().toString(36);
     const ng = { ...g, id: nid, feat: false, shared: false, codes: null, lang, createdAt: Date.now(), code, cfg, template: g.template, title: (cfg && cfg.title) || g.title, oneLine: (cfg && cfg.sub) || g.oneLine, remixes: (g.remixes || 0) + 1 };
     if (arts[g.id]) { arts[nid] = arts[g.id]; covers[nid] = covers[g.id]; }
-    else if (g.feat) { arts[nid] = g.cover; covers[nid] = g.cover; }
+    else if (g.feat && featCovers[g.id]) { arts[nid] = featCovers[g.id]; covers[nid] = featCovers[g.id]; }
     try { save('ap-art4', arts); } catch {}
     save('ap-covers', covers);
     games = [ng, ...games];
@@ -929,6 +989,7 @@ async function loadShared() {
   } catch (e) { console.warn('load', e); }
   syncTitles();
   for (const g of games.filter(x => !x.shared && x.code && !x.id.startsWith('seed-'))) await shareGame(g);
+  for (const ft of FEAT) if (!featCovers[ft.id]) { const fg = featGames().find(x => x.id === ft.id); await requestArt({ id: ft.id, feat: true, plan: { title: fg.title, oneLine: fg.oneLine, scene: ft.scene, engine: ft.engine } }); }
 }
 
 function openAuth() { go('me'); $('#auth').classList.remove('hidden'); fbInit(); }
@@ -985,7 +1046,7 @@ function emailSheet() {
   openSheet(`<h3>${t('emailGo')}</h3><p class="d">${t('emailD')}</p>
   <input id="em" type="email" autocomplete="email" placeholder="email@example.com" class="fld">
   <input id="pw" type="password" autocomplete="current-password" placeholder="${esc(t('pwPh'))}" class="fld">
-  <p class="d err" id="emErr"></p>
+  <p class="d" id="emErr" style="color:#ff8a8a;min-height:20px"></p>
   <div class="two"><button class="b bg" id="emNew">${t('signUp')}</button><button class="b bo" id="emGo">${t('signIn')}</button></div>`);
   const run = async create => {
     const em = $('#em').value.trim(), pw = $('#pw').value;
@@ -1077,7 +1138,7 @@ document.addEventListener('click', async e => {
   if (b.id === 'coachBtn') return coachShow(0);
   if (b.dataset.langpick) { lang = b.dataset.langpick; save('ap-lang', lang); renderAll(); syncTitles(); if (vOn) { try { vrec?.stop(); } catch {} } if (coachOn()) coachShow(ci); return; }
   if (b.id === 'heroVoice') { if (!vOn) await setVoice(true, true); if (vOn) startDict(''); return; }
-  if (b.id === 'heroPick' || b.id === 'heroPick2' || b.id === 'makePick') { go('make'); return openIdeas(); }
+  if (b.id === 'heroPick' || b.id === 'heroPick2') { go('make'); return openIdeas(); }
   if (b.id === 'heroType') { go('make'); return setTimeout(() => $('#idea').focus(), 80); }
   if (b.dataset.coach) {
     const c = b.dataset.coach;

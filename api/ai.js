@@ -294,8 +294,8 @@ const COVER_SYS = `너는 모바일 게임 표지 일러스트레이터야. 게�
 규칙:
 - <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"> 로 시작하고 </svg> 로 끝난다. 다른 글은 쓰지 않는다.
 - 글자, script, 외부 이미지, 외부 폰트, 링크 금지.
-- 배경은 단색 두세 조각으로 나누고, 게임의 주인공이나 핵심 물건을 가운데 크게 그린다.
-- 색은 5~6개 단색만. 그라디언트, 빛 번짐, 광택은 금지. 실루엣만 봐도 무엇인지 알아보게 그린다.
+- 배경 전체를 그라디언트로 채우고, 게임의 주인공이나 핵심 물건을 가운데 크게 그린다.
+- 도형, 그라디언트, 그림자, 하이라이트로 입체감 있게. 허접하면 실패다.
 - 코드는 6000자 이하.`;
 
 async function discover() {
@@ -381,13 +381,13 @@ Rules:
 - A real, specific moment from inside the game world: who (age, clothes, a strong emotion on the face), where (a detailed place, time of day, weather), and the dramatic action happening right now.
 - If the game idea is abstract (numbers, counting, clicking, quiz), invent a concrete story world for it, for example counting becomes a mission control countdown before a rocket launch.
 - Never: robots or mascots unless the game is about them, floating icons, stickers, coins flying around, UI, numbers, text, signs, logos.
-- Add camera angle and lighting (low angle, close-up, bird's-eye view, morning, noon, dusk, rain).
+- Add camera angle and lighting (low angle, close-up, golden hour, neon night, rim light).
 Output only the paragraph.`;
 
 const ART_STYLE = {
-  ui: 'handmade miniature set photographed in a studio, matte painted clay and wood, small believable props',
-  '3d': 'handmade miniature set photographed in a studio, matte painted clay and wood, low camera close to the ground, strong sense of speed',
-  '2d': 'handmade miniature set photographed in a studio, matte painted clay and wood, simple rounded shapes'
+  ui: 'high-end 3D animated feature film look, Pixar and Disney quality, glossy materials, soft cinematic lighting',
+  '3d': 'high-end 3D animated feature film look, dynamic camera angle, motion and energy, cinematic lighting',
+  '2d': 'high-end 3D animated feature film look, colorful and cozy, soft cinematic lighting'
 };
 async function art(plan) {
   if (!imageModels.length) await discover();
@@ -399,11 +399,11 @@ async function art(plan) {
   if (scene.length < 40) scene = `A dramatic moment from the game "${String(plan?.title || '').slice(0, 30)}": ${plan?.oneLine || ''} ${plan?.hook || ''}`;
   const prompt = [
     `Vertical 3:4 key art poster for a top grossing mobile game. Scene: ${scene}`,
-    `Style: ${style}. Soft daylight or a single practical light that fits the time of day, real soft shadows, five or six solid colors, clear readable silhouettes. People have simple round heads with small black oval eyes.`,
+    `Style: ${style}. Looks like a frame from a blockbuster animated movie, ultra detailed, sharp focus, rich harmonious colors, strong contrast, cinematic depth of field, believable characters with expressive faces and realistic proportions.`,
     'One clear focal point in the middle, a detailed environment all around it. Mature and stylish, made for teenagers and adults, not for toddlers.',
     'Keep the top 25% calm (sky, wall, soft light) with no important details, a title logo goes there later.',
     'Absolutely no text, letters, words, numbers, signs, logos or symbols anywhere.',
-    'Avoid: glossy plastic skin, gradient backgrounds, glow, neon purple and pink light, lens flare, bokeh, photorealism, cartoon mascot, chibi, sticker style, clip art, flat icons, floating coins or badges, plus signs, UI screenshots, borders, watermarks, deformed hands or faces.'
+    'Avoid: cartoon mascot, chibi, sticker style, clip art, flat icons, floating coins or badges, plus signs, UI screenshots, borders, watermarks, deformed hands or faces.'
   ].join(' ');
   let last = 'no image model';
   const PK = process.env.POLLINATIONS_KEY;
