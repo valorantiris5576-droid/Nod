@@ -30,6 +30,7 @@ export const SEED_TEXT = {
 
 export const T = {
   ko: {
+    playGo: '플레이',
     headSec: '고개와 입으로 하는 게임', voiceSec: '말로도 되는 게임', newSec: '새로 만들어진 게임',
     makeT: '머릿속에 있는 게임을\n적거나 말해 주세요', makePick: '아이디어가 없으면 4번만 고르기', playsN: '{n}번 플레이',
     loading: '불러오는 중…', loadFail: '게임을 불러오지 못했어요. 잠시 후 다시 해 주세요',
@@ -102,6 +103,7 @@ export const T = {
     inviteText: 'Nod에서 같이 게임 만들자! 말 한마디로 게임이 만들어지고, 고개로도 할 수 있어'
   },
   en: {
+    playGo: 'Play',
     headSec: 'Play with your head and mouth', voiceSec: 'Voice works too', newSec: 'Just made',
     makeT: 'Type or say the game\nin your head', makePick: 'No idea? Just pick 4 times', playsN: '{n} plays',
     loading: 'Loading…', loadFail: 'Could not load the game. Please try again soon',
@@ -174,6 +176,7 @@ export const T = {
     inviteText: "Let's make games together on Nod! Say one sentence and it becomes a game, and you can even play with your head"
   },
   es: {
+    playGo: 'Jugar',
     headSec: 'Juega con la cabeza y la boca', voiceSec: 'También con la voz', newSec: 'Recién creados',
     makeT: 'Escribe o di el juego\nque imaginas', makePick: '¿Sin ideas? Elige 4 veces', playsN: '{n} partidas',
     loading: 'Cargando…', loadFail: 'No se pudo cargar el juego. Inténtalo de nuevo',
@@ -246,6 +249,7 @@ export const T = {
     inviteText: '¡Hagamos juegos juntos en Nod! Dices una frase y se vuelve un juego, y hasta puedes jugar con la cabeza'
   },
   ja: {
+    playGo: '遊ぶ',
     headSec: '首と口で遊ぶゲーム', voiceSec: '声でも遊べるゲーム', newSec: 'できたばかりのゲーム',
     makeT: '思いついたゲームを\n書くか話してください', makePick: 'アイデアがなければ4回選ぶだけ', playsN: '{n}回プレイ',
     loading: '読み込み中…', loadFail: 'ゲームを読み込めませんでした。少ししてからもう一度',

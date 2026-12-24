@@ -3,7 +3,7 @@ import { T, LANGS, SPEECH, SEED_TEXT } from './i18n.js';
 import { FIREBASE } from './auth-config.js';
 import { runTest, testerMain } from './tester.js';
 import { makeGame } from './maker.js';
-import { coverSVG, facesSVG, faceSVG } from './covers.js';
+import { coverFor } from './covers.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -87,7 +87,7 @@ let featCovers = load('ap-fcov', {});
 function featGames() {
   return FEAT.map(f => {
     const tx = f.t[lang] || f.t.ko;
-    return { id: f.id, feat: true, title: tx[0], oneLine: tx[1], genre: f.genre, pal: f.pal, tags: f.tags, plays: Math.max(plays[f.id] || 0, sharedPlays[f.id] || 0), cover: coverSVG({ id: f.id }) };
+    return { id: f.id, feat: true, title: tx[0], oneLine: tx[1], genre: f.genre, pal: f.pal, tags: f.tags, plays: Math.max(plays[f.id] || 0, sharedPlays[f.id] || 0), cover: `art/${f.id}.webp` };
   });
 }
 let sharedPlays = {};
@@ -98,7 +98,7 @@ function allGames() {
   const user = list.map(g => {
     const tr = trMap[g.id]?.[lang] || g.tr?.[lang];
     const tx = (g.lang || 'ko') !== lang && tr ? [tr.title, tr.oneLine] : null;
-    const fbk = coverSVG({ ...g, genre: gkey(g.genre) });
+    const fbk = coverFor(gkey(g.genre));
     return { ...g, ...(tx ? { title: tx[0], oneLine: tx[1] } : {}), genre: gkey(g.genre), tags: (g.tags || ['head', 'touch']).map(tkey), plays: Math.max(plays[g.id] || 0, sharedPlays[g.id] || 0), fallback: fbk, cover: arts[g.id] && covers[g.id] ? covers[g.id] : g.cover || fbk };
   });
   return [...featGames(), ...user];
@@ -109,7 +109,7 @@ function fmt(n) { try { return new Intl.NumberFormat(lang, { notation: 'compact'
 function cardArt(g) {
   const src = g.cover || '';
   const fb = g.fallback && g.fallback !== src ? ` onerror="this.onerror=null;this.src='${g.fallback.replace(/'/g, '%27')}'"` : '';
-  return `<div class="art">${src ? `<img alt="" src="${src}"${fb}>` : icon('game')}</div>`;
+  return `<div class="art">${src ? `<img alt="" loading="lazy" src="${src}"${fb}>` : icon('game')}</div>`;
 }
 
 function metaLine(g) {
@@ -120,7 +120,7 @@ function renderHome() {
   $('#pills').innerHTML = GENRES.map(x => `<button class="pill ${x === genre ? 'on' : ''}" data-g="${x}">${t('g_' + x)}</button>`).join('');
   const list = allGames().filter(g => genre === 'all' || g.genre === genre);
   $('#homeGrid').innerHTML = list.length ? list.map((g, i) => `
-    <button class="card ${i ? '' : 'wide'}" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><p class="meta">${metaLine(g)}</p></div></button>`).join('')
+    <button class="card ${i ? '' : 'wide'}" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><p class="meta">${metaLine(g)}</p>${i ? '' : `<span class="play">${t('playGo')}</span>`}</div></button>`).join('')
     : allGames().length ? `<p class="d">${t('emptyGenre')}</p>`
     : `<div class="empty-home"><p class="t">${t('homeEmptyT')}</p><p class="d">${t('homeEmptyD')}</p><button class="b bo" id="heroPick2">${t('homeEmptyB')}</button></div>`;
 }
@@ -140,6 +140,7 @@ function renderFind() {
 }
 
 function renderMake() {
+  $('#ideaList').innerHTML = t('hfIdeas').slice(0, 4).map(x => `<button class="idea" data-hfidea="${esc(x)}"><span>${esc(x)}</span>${icon('chevron')}</button>`).join('');
   const mine = games.filter(g => !g.id.startsWith('seed-'));
   $('#myCount').textContent = mine.length ? t('count', mine.length) : '';
   $('#myRow').innerHTML = mine.map(g => `<button class="mini" data-play="${g.id}">${cardArt(g)}<p class="t">${esc(g.title)}</p></button>`).join('') +
@@ -152,7 +153,7 @@ function renderMe() {
   $('#guestBox').style.display = isGuest() ? '' : 'none';
   const hs = $('#hfState'); if (hs) { hs.textContent = profile.handsFree ? 'ON' : 'OFF'; hs.classList.toggle('on', !!profile.handsFree); }
   const vs = $('#voState'); if (vs) { vs.textContent = profile.voice ? 'ON' : 'OFF'; vs.classList.toggle('on', !!profile.voice); }
-  const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover">` : faceSVG();
+  const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover">` : '<img src="art/face.webp" alt="" style="width:112%;margin-bottom:-6px">';
   $('#logoutBtn').style.display = isGuest() ? 'none' : '';
   $('#langN').textContent = (LANGS.find(([k]) => k === lang) || LANGS[0])[1];
   $('#mineN').textContent = games.filter(g => !g.id.startsWith('seed-')).length;
@@ -170,7 +171,6 @@ const LCODE = { ko: '한', en: 'EN', es: 'ES', ja: '日' };
 function renderLang() {
   $('#langbar').innerHTML = ['ko', 'en', 'es', 'ja'].map(k => `<button class="lb ${k === lang ? 'on' : ''}" data-langpick="${k}" aria-label="${LANGS.find(l => l[0] === k)[1]}">${LCODE[k]}</button>`).join('');
 }
-for (const [id, art] of [['#heroArt', facesSVG('hero-art')], ['#authArt', facesSVG()], ['#listenFace', faceSVG()], ['#logoFace', faceSVG()], ['#ldArt', faceSVG()]]) $(id).innerHTML = art;
 function renderAll() { applyLang(); renderLang(); renderHome(); renderFind(); renderMake(); renderMe(); }
 
 function go(tab) {
@@ -559,7 +559,7 @@ function coachShow(i) {
   const btns = st.choose
     ? ['head', 'voice', 'hand'].map((c, x) => `<button class="co-b co-ch ${x ? '' : 'main'}" data-coach="${c}"><svg class="i"><use href="#i-${['face', 'mic', 'hand'][x]}"/></svg><span><b>${t('coach' + c[0].toUpperCase() + c.slice(1))}</b></span></button>`).join('')
     : `<button class="co-b main" data-coach="next">${st.last ? t('coachDone') : t('coachNext')}</button>${st.last ? '' : `<button class="co-skip" data-coach="skip">${t('coachSkip')}</button>`}`;
-  const faces = st.choose ? facesSVG('co-faces') : '';
+  const faces = st.choose ? '<img class="co-faces" src="art/faces-still.webp" alt="">' : '';
   const cam = st.choose ? `<p class="co-cam ${face?.on ? 'ok' : ''}" id="coCam">${face?.on ? t('camOk') : camFailed ? t('camNo') : t('camWait')}</p>` : '';
   $('#coCard').innerHTML = `${faces}<div class="co-dots">${dots}</div><p class="co-t">${t('coach' + st.k + 'T')}</p><p class="co-d">${t('coach' + st.k + 'D')}</p>${cam}<div class="co-btns">${btns}</div>`;
   setTimeout(coachPlace, 80);
@@ -869,7 +869,7 @@ async function doRemix(text) {
     const nid = 'g-' + Date.now().toString(36);
     const ng = { ...g, id: nid, feat: false, shared: false, codes: null, lang, createdAt: Date.now(), code, cfg, template: g.template, title: (cfg && cfg.title) || g.title, oneLine: (cfg && cfg.sub) || g.oneLine, remixes: (g.remixes || 0) + 1 };
     if (arts[g.id]) { arts[nid] = arts[g.id]; covers[nid] = covers[g.id]; }
-    else if (g.feat && featCovers[g.id]) { arts[nid] = featCovers[g.id]; covers[nid] = featCovers[g.id]; }
+    else if (g.feat) { arts[nid] = g.cover; covers[nid] = g.cover; }
     try { save('ap-art4', arts); } catch {}
     save('ap-covers', covers);
     games = [ng, ...games];
