@@ -492,12 +492,35 @@ async function think(by, system, user, { json, lang, check, ms }) {
   throw new Error(by + ': 답이 양식에 안 맞아요');
 }
 
+// 작은 빨간 네모 사진. 채점 AI가 사진을 진짜로 볼 수 있는지 확인할 때 쓴다
+const RED = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsEty/UMZxgi+hcEKLNO+FgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQGBywLPLIEA68ZURwAAAABJRU5ErkJggg==';
+
+async function teamPage() {
+  const jobs = [
+    ['Gemini', '기획, 코드, 채점', 'GEMINI_API_KEY', async () => { const o = { ms: 25000 }; await gemini('Reply with OK', 'ping', false, 'en', null, null, o); return o.used; }],
+    ['Mistral', '코드 짜기', 'MISTRAL_API_KEY', async () => (await ask('mistral', { system: 'Reply with OK', user: 'ping', ms: 25000 })).model],
+    ['OpenRouter', '화면 사진 보고 채점', 'OPENROUTER_API_KEY', async () => (await ask('openrouter', { system: 'Answer in one word', user: 'What color is this picture?', images: [RED], ms: 40000 })).model]
+  ];
+  const safe = x => String(x || '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const rows = await Promise.all(jobs.map(async ([name, job, key, run]) => {
+    if (!process.env[key]) return `<li><b>✕ ${name}</b> 키가 없어요<br><small>${job}</small></li>`;
+    try { return `<li><b>○ ${name}</b> 대답했어요<br><small>${job} · ${safe(await run())}</small></li>`; }
+    catch (e) { return `<li><b>✕ ${name}</b> 대답을 못 했어요<br><small>${job} · ${safe(String(e.message || e).slice(0, 160))}</small></li>`; }
+  }));
+  return `<!doctype html><meta name="viewport" content="width=device-width"><title>Nod AI 확인</title><body style="background:#111;color:#eee;font:18px/1.6 sans-serif;padding:20px"><h1 style="font-size:22px">Nod AI 확인</h1><ul style="list-style:none;padding:0">${rows.join('')}</ul></body>`;
+}
+
 export default async function handler(req, res) {
   if (req.method === 'GET' && (req.query?.check !== undefined || /[?&]check\b/.test(req.url || ''))) {
     if (/check=art/.test(req.url || '')) {
       const t0 = Date.now();
       try { const img = await art({ title: '발사 10초 전', oneLine: '로켓 발사 관제실에서 카운트다운을 맞추는 관제사', engine: 'ui' }); res.setHeader('Content-Type', 'text/html; charset=utf-8'); return res.send(`<body style="background:#111;color:#eee;font:16px sans-serif;padding:16px"><p>by: <b>${artBy}</b> · ${Math.round((Date.now() - t0) / 1000)}s</p><p>order: ${imageModels.join(', ')}</p><img src="${img}" style="width:360px;border-radius:16px"></body>`); }
       catch (e) { return res.json({ ok: false, error: e.message, order: imageModels }); }
+    }
+    if (/check=team/.test(req.url || '')) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.send(await teamPage());
     }
     const list = await models();
     const out = [];
