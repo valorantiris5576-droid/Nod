@@ -119,8 +119,8 @@ function metaLine(g) {
 function renderHome() {
   $('#pills').innerHTML = GENRES.map(x => `<button class="pill ${x === genre ? 'on' : ''}" data-g="${x}">${t('g_' + x)}</button>`).join('');
   const list = allGames().filter(g => genre === 'all' || g.genre === genre);
-  $('#homeGrid').innerHTML = list.length ? list.map((g, i) => `
-    <button class="card ${i ? '' : 'wide'}" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><p class="meta">${metaLine(g)}</p>${i ? '' : `<span class="play">${t('playGo')}</span>`}</div></button>`).join('')
+  $('#homeGrid').innerHTML = list.length ? list.map(g => `
+    <button class="card" data-play="${g.id}">${cardArt(g)}<div class="bd"><p class="t">${esc(g.title)}</p><p class="d">${esc(g.oneLine)}</p><p class="meta">${metaLine(g)}</p></div></button>`).join('')
     : allGames().length ? `<p class="d">${t('emptyGenre')}</p>`
     : `<div class="empty-home"><p class="t">${t('homeEmptyT')}</p><p class="d">${t('homeEmptyD')}</p><button class="b bo" id="heroPick2">${t('homeEmptyB')}</button></div>`;
 }
@@ -153,7 +153,7 @@ function renderMe() {
   $('#guestBox').style.display = isGuest() ? '' : 'none';
   const hs = $('#hfState'); if (hs) { hs.textContent = profile.handsFree ? 'ON' : 'OFF'; hs.classList.toggle('on', !!profile.handsFree); }
   const vs = $('#voState'); if (vs) { vs.textContent = profile.voice ? 'ON' : 'OFF'; vs.classList.toggle('on', !!profile.voice); }
-  const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover">` : '<img src="art/face.webp" alt="" style="width:112%;margin-bottom:-6px">';
+  const pf = $('.pfp'); if (pf) pf.innerHTML = profile.user && profile.user.photo ? `<img src="${esc(profile.user.photo)}" alt="" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover">` : '<img src="art/nod.svg" alt="" style="width:84%">';
   $('#logoutBtn').style.display = isGuest() ? 'none' : '';
   $('#langN').textContent = (LANGS.find(([k]) => k === lang) || LANGS[0])[1];
   $('#mineN').textContent = games.filter(g => !g.id.startsWith('seed-')).length;
@@ -559,7 +559,7 @@ function coachShow(i) {
   const btns = st.choose
     ? ['head', 'voice', 'hand'].map((c, x) => `<button class="co-b co-ch ${x ? '' : 'main'}" data-coach="${c}"><svg class="i"><use href="#i-${['face', 'mic', 'hand'][x]}"/></svg><span><b>${t('coach' + c[0].toUpperCase() + c.slice(1))}</b></span></button>`).join('')
     : `<button class="co-b main" data-coach="next">${st.last ? t('coachDone') : t('coachNext')}</button>${st.last ? '' : `<button class="co-skip" data-coach="skip">${t('coachSkip')}</button>`}`;
-  const faces = st.choose ? '<img class="co-faces" src="art/faces-still.webp" alt="">' : '';
+  const faces = st.choose ? '<img class="co-faces" src="art/nod-ways.svg" alt="">' : '';
   const cam = st.choose ? `<p class="co-cam ${face?.on ? 'ok' : ''}" id="coCam">${face?.on ? t('camOk') : camFailed ? t('camNo') : t('camWait')}</p>` : '';
   $('#coCard').innerHTML = `${faces}<div class="co-dots">${dots}</div><p class="co-t">${t('coach' + st.k + 'T')}</p><p class="co-d">${t('coach' + st.k + 'D')}</p>${cam}<div class="co-btns">${btns}</div>`;
   setTimeout(coachPlace, 80);
