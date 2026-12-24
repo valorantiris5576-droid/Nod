@@ -1,7 +1,7 @@
 import { FaceControl } from './face.js';
 import { T, LANGS, SPEECH, SEED_TEXT } from './i18n.js';
 import { FIREBASE } from './auth-config.js';
-import { runTest, testerMain } from './tester.js';
+import { runTest, runSolo, testerMain, soloMain } from './tester.js';
 import { makeGame } from './maker.js';
 
 const $ = s => document.querySelector(s);
@@ -263,7 +263,7 @@ function bridgeMain(S) {
   function tap(k) { fire('keydown', k); setTimeout(function () { fire('keyup', k); }, 90); }
   window.addEventListener('message', function (e) { var d = e.data || {}; if (!d.ap) return; if (d.type === 'down') down(d.key); if (d.type === 'up') up(d.key); if (d.type === 'tap') tap(d.key); if (d.type === 'settings') { window.ANYPLAY.speed = d.speed; window.ANYPLAY.reduceMotion = d.reduceMotion; } });
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  if (S.autotest) window.__bridge = { send: send, wait: wait, down: down, up: up, tap: tap, three: !!S.three };
+  if (S.autotest) window.__bridge = { send: send, wait: wait, down: down, up: up, tap: tap, three: !!S.three, role: S.role };
   window.addEventListener('load', function () { send({ type: 'ready' }); });
 }
 const BRIDGE = '(' + bridgeMain.toString() + ')(__S__);';
@@ -272,6 +272,7 @@ const KIT = await fetch('kit.js').then(r => r.ok ? r.text() : '').catch(() => ''
 const KIT3D = await fetch('kit3d.js').then(r => r.ok ? r.text() : '').catch(() => '');
 const KITSHOOT = await fetch('kit-shoot.js').then(r => r.ok ? r.text() : '').catch(() => '');
 const KITSWARM = await fetch('kit-swarm.js').then(r => r.ok ? r.text() : '').catch(() => '');
+const NODBASE = await fetch('nod-base.js').then(r => r.ok ? r.text() : '').catch(() => '');
 const MAP3D = '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}<\/script>';
 
 const TPL = {};
@@ -282,10 +283,18 @@ async function tpl(name, cfg) {
 }
 const race3d = cfg => tpl('race3d', cfg);
 
+// 키트 없이 AI가 전부 짠 게임인지
+const isSolo = code => /\bGAME\s*=/.test(code) && !/\bK3?\.(screen|loop|setup|shooter|swarm|goal)\b/.test(code);
+
 function inject(code, opts) {
   code = String(code || '').replace(/<script[^>]*\ssrc=["']https?:\/\/[^"']*["'][^>]*>\s*<\/script>/gi, '');
+  const head = '<script>' + BRIDGE.replace('__S__', JSON.stringify({ lang, ...opts })) + '<\/script>';
+  if (isSolo(code)) {
+    const own = head + (opts?.autotest ? '<script>(' + soloMain.toString() + ')();<\/script>' : '') + '<script>' + NODBASE + '<\/script>' + (/from\s*['"]three/.test(code) ? MAP3D : '');
+    return /<head[^>]*>/i.test(code) ? code.replace(/<head[^>]*>/i, m => m + own) : /<html[^>]*>/i.test(code) ? code.replace(/<html[^>]*>/i, m => m + '<head>' + own + '</head>') : own + code;
+  }
   if (!KIT) toast('kit.js missing');
-  let b = '<script>' + BRIDGE.replace('__S__', JSON.stringify({ lang, ...opts })) + '<\/script><script>' + KIT + '<\/script>';
+  let b = head + '<script>' + KIT + '<\/script>';
   if (/\bK\.swarm\b/.test(code)) b += '<script>' + KITSWARM + '<\/script>';
   if (/\bK3\./.test(code) && !/importmap/.test(code)) b += '<script>window.K3={ready:new Promise(function(r){window.__k3ready=r})}<\/script>' + MAP3D + '<script type="module">' + KIT3D + (/\bK3\.shooter\b/.test(code) ? '\n' + KITSHOOT : '') + '<\/script>';
   if (opts?.autotest) b += '<script>(' + testerMain.toString() + ')();<\/script>';
@@ -298,7 +307,7 @@ const usesK3 = code => /\bK3\./.test(code);
 // 게임 색 3개는 코드 끝 주석에 같이 적어 둔다. 그래야 공유하거나 리믹스해도 색이 따라간다.
 const palOf = g => (String(g.code || '').match(/<!--pal:([#0-9a-fA-F,]+)-->/)?.[1] || '').split(',').filter(Boolean);
 const withPal = (code, plan) => plan?.style?.colors?.length ? code + '\n<!--pal:' + plan.style.colors.join(',') + '-->' : code;
-const testGame = (code, plan) => runTest(inject(code, { autotest: true, pal: plan?.style?.colors || [], speed: 1, reduceMotion: true, three: usesK3(code) }), usesK3(code));
+const testGame = (code, plan) => isSolo(code) ? runSolo(role => inject(code, { autotest: true, role, pal: plan?.style?.colors || [], speed: 1, reduceMotion: true }), /from\s*['"]three/.test(code)) : runTest(inject(code, { autotest: true, pal: plan?.style?.colors || [], speed: 1, reduceMotion: true, three: usesK3(code) }), usesK3(code));
 
 function setStep(i, state, note) {
   const li = $$('#steps li')[i];
@@ -311,10 +320,14 @@ async function buildGame(plan, idea, id, crew = {}) {
   $('#ldTitle').textContent = plan.title || t('ldMaking');
   $('#ldNote').textContent = '';
   $('#loader').classList.remove('hidden');
-  const say = (what, n) => {
+  // 비교할 때 쓴다: 주소 끝에 ?kit=1을 붙이면 예전처럼 키트로 만든다
+  plan.kit = new URLSearchParams(location.search).get('kit') === '1';
+  let awake = null; navigator.wakeLock?.request('screen').then(w => { awake = w; }, () => {});
+  const say = (what, n, memo) => {
     if (what === 'build') setStep(1, 'on', t('nWriting'));
     if (what === 'test') { setStep(1, 'done'); setStep(2, 'on', t('nTesting')); }
     if (what === 'judge') { setStep(2, 'done'); setStep(3, 'on', t('nJudging')); }
+    if (what === 'improve') setStep(3, 'on', t('nImprove', n) + (memo ? '\n' + memo : ''));
     if (what === 'fix') setStep(3, 'on', n == null ? t('nFixing') : t('nBelow', n));
   };
   try {
@@ -329,6 +342,7 @@ async function buildGame(plan, idea, id, crew = {}) {
     await new Promise(r => setTimeout(r, 2500));
     throw e;
   } finally {
+    awake?.release().catch(() => {});
     $('#loader').classList.add('hidden');
   }
 }

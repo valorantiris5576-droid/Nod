@@ -183,7 +183,7 @@ export function testerMain() {
   });
 }
 
-export function runTest(html, three) {
+export function runTest(html, three, limit) {
   return new Promise(resolve => {
     const f = document.createElement('iframe');
     f.setAttribute('sandbox', 'allow-scripts');
@@ -192,7 +192,7 @@ export function runTest(html, three) {
     // 화면 밖(-10000px)에 두면 브라우저가 그리기를 멈춘다. 그래서 화면 안, 맨 뒤에 거의 투명하게 둔다.
     f.style.cssText = 'position:fixed;left:0;top:0;width:360px;height:640px;border:0;opacity:.01;z-index:-1;pointer-events:none';
     const errors = [], log = [], shots = {};
-    let done = false;
+    let done = false, sum = null;
     const onMsg = e => {
       if (e.source !== f.contentWindow) return;
       const d = e.data || {};
@@ -200,6 +200,7 @@ export function runTest(html, three) {
       if (d.type === 'error') errors.push(String(d.msg).slice(0, 300));
       if (d.type === 'log' && log.length < 70) log.push(String(d.msg).slice(0, 360));
       if (d.type === 'shot' && typeof d.img === 'string') shots[d.tag] = d.img;
+      if (d.type === 'sum') sum = d.sum;
       if (d.type === 'done') finish(true);
     };
     function finish(ok) {
@@ -211,12 +212,103 @@ export function runTest(html, three) {
       if (!ok && document.hidden) log.push('Test was cut short because the tab was in the background');
       else if (!ok) errors.push('The game did not finish loading and responding in time. It may be frozen, have an infinite loop, or a script error');
       const out = [...new Set(errors)].slice(0, 8);
-      out.log = log; out.shots = ['start', 'playing', 'end'].map(k => shots[k]).filter(Boolean);
+      out.log = log; out.sum = sum; out.shots = ['start', 'playing', 'later', 'end'].map(k => shots[k]).filter(Boolean);
       resolve(out);
     }
     window.addEventListener('message', onMsg);
     f.srcdoc = html;
     document.body.appendChild(f);
-    setTimeout(() => finish(false), three ? 24000 : 16000);
+    setTimeout(() => finish(false), limit || (three ? 24000 : 16000));
   });
+}
+
+// 키트 없이 만든 게임을 직접 해 본다. 같은 게임을 두 창에서 켜서, 한쪽은 잘하는 사람처럼 하고 한쪽은 가만히 있는다.
+export function soloMain() {
+  var B = window.__bridge, send = B.send, wait = B.wait, idle = B.role === 'idle', SPEED = 2, bugs = {}, frames = 0;
+  window.AudioContext = window.webkitAudioContext = undefined;
+  // 3D 화면도 사진에 찍히게 한다
+  var get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (t, o) { return get.call(this, t, /webgl/.test(t) ? Object.assign({}, o, { preserveDrawingBuffer: true }) : o); };
+  (function f() { frames++; requestAnimationFrame(f); })();
+  function bug(msg) { if (bugs[msg]) return; bugs[msg] = 1; send({ type: 'error', msg: msg }); }
+  function log(msg) { send({ type: 'log', msg: msg }); }
+  async function until(fn, ms) { var end = performance.now() + ms; while (performance.now() < end) { if (fn()) return true; await wait(40); } return !!fn(); }
+  function state() { try { return String(GAME.state()); } catch (e) { bug('GAME.state() fails: ' + e.message); return ''; } }
+  function info() { try { var i = GAME.info() || {}; if ([i.progress, i.score].some(function (v) { return v != null && !isFinite(Number(v)); })) bug('GAME.info() has a broken number (NaN): ' + JSON.stringify(i)); return { p: Math.max(0, Math.min(1, Number(i.progress) || 0)), s: Number(i.score) || 0, hp: i.hp == null ? 1 : Number(i.hp) || 0, note: String(i.note || '').slice(0, 60) }; } catch (e) { bug('GAME.info() fails: ' + e.message); return { p: 0, s: 0, hp: 1, note: '' }; } }
+  var playing = function () { var s = state(); return s === 'play' || s === 'pick'; }, over = function () { var s = state(); return s === 'win' || s === 'lose'; };
+
+  function load(src) { return new Promise(function (r, no) { var im = new Image(); im.onload = function () { r(im); }; im.onerror = no; im.src = src; }); }
+  async function shot(tag) {
+    if (idle) return;
+    var w = innerWidth, h = innerHeight, o = document.createElement('canvas'); o.width = w; o.height = h; var c = o.getContext('2d');
+    c.fillStyle = getComputedStyle(document.body).backgroundColor; c.fillRect(0, 0, w, h);
+    var cvs = [].slice.call(document.querySelectorAll('canvas'));
+    try {
+      var copy = document.body.cloneNode(true), twins = [].slice.call(copy.querySelectorAll('canvas'));
+      twins.forEach(function (cv, i) { var im = document.createElement('img'); im.src = cvs[i].width ? cvs[i].toDataURL() : ''; im.id = cv.id; im.className = cv.className; im.style.cssText = getComputedStyle(cvs[i]).cssText || cv.style.cssText; im.style.width = cvs[i].clientWidth + 'px'; im.style.height = cvs[i].clientHeight + 'px'; if (im.getAttribute('src')) cv.replaceWith(im); else cv.remove(); });
+      [].forEach.call(copy.querySelectorAll('script,link'), function (x) { x.remove(); });
+      var css = [].map.call(document.querySelectorAll('style'), function (x) { return x.textContent.replace(/@import[^;]+;|@font-face\s*{[^}]*}/g, ''); }).join('\n') + '*{animation:none!important;transition:none!important}';
+      var box = document.createElement('div'), st = document.createElement('style'); st.textContent = css; box.appendChild(st); while (copy.firstChild) box.appendChild(copy.firstChild);
+      box.style.cssText = 'position:relative;width:' + w + 'px;height:' + h + 'px;font-family:' + getComputedStyle(document.body).fontFamily + ';color:' + getComputedStyle(document.body).color;
+      var xml = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + new XMLSerializer().serializeToString(box) + '</foreignObject></svg>';
+      c.drawImage(await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml)), 0, 0); o.toDataURL();
+    } catch (e) {
+      o = document.createElement('canvas'); o.width = w; o.height = h; c = o.getContext('2d');
+      cvs.forEach(function (v) { var q = v.getBoundingClientRect(); try { c.drawImage(v, q.left, q.top, q.width, q.height); } catch (x) {} });
+    }
+    try {
+      var t = document.createElement('canvas'); t.width = t.height = 24; var q = t.getContext('2d'); q.drawImage(o, 0, 0, 24, 24); var d = q.getImageData(0, 0, 24, 24).data, seen = {};
+      for (var i = 0; i < d.length; i += 4) seen[(d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)] = 1;
+      if (tag !== 'end' && Object.keys(seen).length < 4) bug('The ' + tag + ' screen is almost empty: draw the world, the player and the text');
+      send({ type: 'shot', tag: tag, img: o.toDataURL('image/jpeg', .7) });
+    } catch (e) { log('screenshot failed: ' + e.message); }
+  }
+
+  async function play() {
+    if (!await until(function () { return typeof GAME !== 'undefined' && typeof GAME.state === 'function'; }, 6000)) { bug('window.GAME with state(), info(), bot(), end() is missing, so the game cannot be tested. It may have crashed while loading'); return; }
+    await wait(500); await shot('start');
+    if (state() === 'start') { B.tap(' '); if (!await until(playing, 1800)) { bug('The start screen does not go to play when the mouth opens (Nod.press)'); return; } }
+    window.ANYPLAY.speed = SPEED;
+    var a = info(), first = a, t0 = performance.now(), f0 = frames, span = idle ? 15000 : 17000, held = '', heldAt = 0, picks = 0, wasPick = false, same = '', sameAt = t0, quiet = 0, quietAt = 0, next = 0, line = [], early = t0 + 4000, late = t0 + span - 3000, low = 1, endAt = 0, result = '', best = 0, top = 0, gt = function (x) { return Math.round((x - t0) / 1000 * SPEED); };
+    while (performance.now() - t0 < span) {
+      var now = performance.now(), s = state();
+      if (over()) { result = s; endAt = now; break; }
+      if (s === 'pick' && !wasPick) picks++; wasPick = s === 'pick';
+      a = info(); low = Math.min(low, a.hp); best = Math.max(best, a.p); top = Math.max(top, a.s);
+      var key = a.p.toFixed(3) + '|' + a.s + '|' + a.hp.toFixed(2) + '|' + s; if (key !== same) { if (now - sameAt > quiet) { quiet = now - sameAt; quietAt = sameAt; } same = key; sameAt = now; }
+      if (now >= next) { next = now + 2000; line.push(gt(now) + 's: progress ' + Math.round(a.p * 100) + '% score ' + a.s + ' hp ' + Math.round(a.hp * 100) + '%' + (a.note ? ' ' + a.note : '')); }
+      if (early && now > early) { early = 0; await shot('playing'); } if (late && now > late) { late = 0; await shot('later'); }
+      var want = ''; if (idle) want = s === 'pick' && Math.floor(now / 700) % 2 ? ' ' : ''; else { try { var k = GAME.bot(); want = k === 'left' ? 'ArrowLeft' : k === 'right' ? 'ArrowRight' : k === 'press' ? ' ' : ''; } catch (e) { bug('GAME.bot() fails: ' + e.message); } }
+      if (held && (want !== held || now - heldAt > 380)) { B.up(held); held = ''; await wait(25); }
+      if (want === ' ') { B.tap(' '); await wait(130); } else if (want && !held) { B.down(want); held = want; heldAt = now; }
+      await wait(45);
+    }
+    if (held) B.up(held); if (performance.now() - sameAt > quiet) { quiet = performance.now() - sameAt; quietAt = sameAt; }
+    window.ANYPLAY.speed = 1;
+    var secs = gt(endAt || performance.now()), sum = { p: best, s: top - first.s, hp: low, end: result, secs: secs, picks: picks, quiet: Math.round(quiet / 1000 * SPEED) };
+    if (!idle) { line.forEach(log); log('Longest quiet time (nothing changes): ' + sum.quiet + 's, from ' + gt(quietAt) + 's'); log('Upgrade choices in ' + secs + 's: ' + picks); log('Frames per second: ' + Math.round((frames - f0) / ((performance.now() - t0) / 1000))); }
+    send({ type: 'sum', sum: sum });
+    if (idle) return;
+    if (!over()) { try { GAME.end(false); } catch (e) { bug('GAME.end() fails: ' + e.message); } if (!await until(over, 2500)) { bug('GAME.end(false) does not show the lose screen'); return; } }
+    await wait(700); await shot('end'); B.tap(' ');
+    if (!await until(function () { return !over(); }, 1500)) { bug('The result screen does not start a new game when the mouth opens (Nod.press)'); return; }
+    if (state() === 'start') { await wait(400); B.tap(' '); await until(playing, 1200); }
+    await wait(150); var b = info(); if (best > .3 && b.p > .25) bug('After a restart the progress is still ' + Math.round(b.p * 100) + '%. Reset every value for a new game');
+  }
+  window.addEventListener('load', function () { play().catch(function (e) { log('tester stopped: ' + (e && e.message)); }).then(function () { send({ type: 'done' }); }); });
+}
+
+// make(role)는 그 역할로 켤 게임 HTML을 돌려준다
+export async function runSolo(make, three) {
+  const [out, still] = await Promise.all([runTest(make('bot'), three, 42000), runTest(make('idle'), three, 42000)]);
+  const a = out.sum, b = still.sum;
+  if (a && b) {
+    const say = x => `${x.end ? (x.end === 'win' ? 'won' : 'lost') + ' at ' + x.secs + 's' : 'still alive after ' + x.secs + 's'}, progress ${Math.round(x.p * 100)}%, score +${x.s}, lowest hp ${Math.round(x.hp * 100)}%`;
+    out.log.push('GOOD PLAYER (잘하는 사람): ' + say(a), 'IDLE PLAYER (가만히 있는 사람): ' + say(b));
+    if (b.end === 'win' || (b.end !== 'lose' && b.p > .04 && b.p >= a.p * .8 && b.s >= a.s * .8)) out.push('Doing nothing gets as far as playing well. The player\'s choices must decide the result: idle play has to lose');
+    else if (!a.end && a.p <= .005 && a.s <= 0) out.push('In ' + a.secs + ' seconds of play neither the score nor the goal moved. The main loop does not work, or GAME.bot() / GAME.info() do not match the game');
+    if (b.end !== 'lose') out.log.push('DULL: an idle player does not lose within ' + b.secs + 's');
+  }
+  still.filter(x => !out.includes(x)).slice(0, 2).forEach(x => out.push(x));
+  return out;
 }
