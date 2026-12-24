@@ -1,6 +1,7 @@
 import { PATCH_RULE, applyPatch, hasPatch } from './_patch.js';
 import { team, ask, ping, has } from './_team.js';
 import { JUDGE_SYS, readScore, mergeScores } from './_judge.js';
+import { SOLO_SYS, IMPROVE_SYS } from './_lesson.js';
 import { PARTS, partList, partSys } from './_parts.js';
 import { ORDER_FORM, HOUSE_RULES, gaps, fill } from './_order.js';
 
@@ -288,6 +289,9 @@ window.K와 window.K3는 이미 있는 키트이고 정상이다. 말투나 디�
 const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친다. 설명, 마크다운은 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.
 ${PATCH_RULE}`;
 
+const SOLO_FIX = `너는 HTML5 게임을 고치는 개발자야. 받은 코드에서 부탁받은 것을 모두 고친다. 설명, 마크다운은 쓰지 않는다. 다른 기능, 그림, 화면 글의 언어는 유지한다. 입력은 window.Nod(left, right, dir, goLeft, goRight, press)로만 받고, window.GAME(state, info, bot, end)은 그대로 둔다. 외부 파일은 쓰지 않는다.
+${PATCH_RULE}`;
+
 const TRANSLATE_SYS = `너는 게임 현지화 전문가야. 받은 HTML 게임 코드에서 플레이어 눈에 보이는 글(제목, 버튼 이름, 안내, 대사, 자막, 결과 화면, 뉴스, 아이템 이름, 숫자 단위 글자)만 '출력 언어'로 자연스럽게 번역한 완전한 HTML 파일 하나만 출력한다.
 - 코드 로직, 변수 이름, 함수 이름, 키 이름(ArrowLeft, Space 등), CSS, 숫자 값, 구조는 절대 바꾸지 않는다.
 - window.GAME_CONFIG가 있으면 그 안의 title, sub 같은 글도 번역한다.
@@ -358,7 +362,7 @@ function block(model, status, body) {
 
 async function call(model, system, user, json, think, ms, imgs, stop) {
   const cfg = json ? { responseMimeType: 'application/json' } : { maxOutputTokens: 60000 };
-  if (think) cfg.thinkingConfig = { thinkingLevel: 'low' };
+  if (think) cfg.thinkingConfig = { thinkingLevel: think === true ? 'low' : think };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   stop?.addEventListener('abort', () => ctrl.abort());
@@ -384,14 +388,14 @@ async function call(model, system, user, json, think, ms, imgs, stop) {
 }
 
 // 한 모델이 막히면 바로 다음 모델로 넘어가고, 대답이 늦으면 다음 모델도 같이 시작해서 먼저 끝난 답을 쓴다.
-// opt: ms 전체 시간, light 가벼운 일, avoid 피할 모델, only 제미나이만, used 답한 모델, tries 막힌 기록
+// opt: ms 전체 시간, late 한 모델을 혼자 기다리는 시간, think 생각하는 깊이(low, medium), light 가벼운 일, avoid 피할 모델, only 제미나이만, used 답한 모델, tries 막힌 기록
 async function gemini(system, user, json, lang, check, images, opt = {}) {
-  const pics = (images || []).filter(s => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 3);
+  const pics = (images || []).filter(s => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 4);
   const imgs = pics.map(s => ({ inlineData: { mimeType: s.slice(5, s.indexOf(';')), data: s.slice(s.indexOf(',') + 1) } }));
   user = `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`;
   const ms = Math.min(270000, opt.ms || 270000), end = Date.now() + ms;
   // 늦는 모델을 얼마나 혼자 기다릴지. 코드는 원래 오래 걸린다
-  const late = json || opt.light ? Math.min(14000, ms / 3) : Math.min(45000, ms / 2);
+  const late = opt.late ? Math.min(opt.late, ms * .7) : json || opt.light ? Math.min(14000, ms / 3) : Math.min(45000, ms / 2);
   const stop = new AbortController(), tries = opt.tries = [];
   let list = await models(opt.light);
   // 심사는 만든 모델 말고 다른 모델이 먼저 한다
@@ -405,7 +409,7 @@ async function gemini(system, user, json, lang, check, images, opt = {}) {
       if (check && !check(r.text)) throw new Error('답이 양식에 안 맞음');
       return { text: r.text, model: r.model };
     }
-    let r = await call(model, system, user, json, true, left, imgs, stop.signal);
+    let r = await call(model, system, user, json, opt.think || true, left, imgs, stop.signal);
     if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now(), imgs, stop.signal);
     if (stop.signal.aborted) throw new Error('다른 모델이 먼저 끝냄');
     if (!r.ok) throw new Error(`${r.status} ${block(model, r.status, await r.text())}`);
@@ -534,6 +538,8 @@ async function art(plan) {
 }
 
 const isJson = t => { try { parseJson(t); return true; } catch { return false; } };
+// 키트 없이 만든 게임은 테스터가 들여다볼 창구(window.GAME)를 꼭 가지고 있다
+const isSolo = t => /\bGAME\s*=/.test(t);
 const isHtml = t => /<\/html>|<\/body>|<\/script>/i.test(clean(t));
 
 function clean(t) {
@@ -549,9 +555,9 @@ function parseJson(t) {
 }
 
 // 이름으로 AI를 골라 부른다. 답이 양식에 안 맞으면 한 번만 다시 묻는다.
-async function think(by, system, user, { json, lang, check, ms, only }) {
+async function think(by, system, user, { json, lang, check, ms, only, deep, images }) {
   ms = Math.min(Number(ms) || 270000, 270000);
-  if (!by || by === 'gemini') { const o = { ms, only: !!only && team().coders.length > 1 }; return { text: await gemini(system, user, json, lang, check, null, o), model: o.used }; }
+  if (!by || by === 'gemini') { const o = { ms, only: !!only && team().coders.length > 1, ...(deep ? { think: 'medium', late: 75000 } : {}) }; return { text: await gemini(system, user, json, lang, check, images || null, o), model: o.used }; }
   if (!team().coders.includes(by) && by !== team().checker) throw new Error('모르는 AI예요');
   const end = Date.now() + ms;
   for (let i = 0; i < 2 && end - Date.now() > 3000; i++) {
@@ -611,7 +617,7 @@ export default async function handler(req, res) {
     const { task, idea, profile, plan, code, problems, lang, by, ms } = req.body || {};
     if (task === 'plan') {
       const want = `아이디어: ${idea}\n플레이어 조작 프로필: ${(profile || []).join(', ')}`;
-      const first = { ms: 40000 };
+      const first = { ms: 55000, late: 28000, think: 'medium' };
       let order = parseJson(await gemini(PLAN_SYS, want, true, lang, isJson, null, first));
       const empty = gaps(order);
       // 다른 게임으로 바뀌었는지 가벼운 AI가 본다. 이 검사가 막혀도 만들기는 계속한다
@@ -630,11 +636,28 @@ export default async function handler(req, res) {
       return res.json({ plan: fill(order, PARTS), team: team() });
     }
     if (task === 'build') {
-      const { text: t, model } = await think(by, PARTS[plan?.part] ? partSys(plan.part) : (plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS) + HOUSE_RULES, `사용자가 말한 게임: ${idea || plan?.want || ''}\n이 게임을 만든다. 주문서의 must가 하나라도 빠지면 실패다.\n\n주문서:\n${JSON.stringify(plan, null, 2)}`, { lang, check: isHtml, ms, only: true });
+      const head = `사용자가 말한 게임: ${idea || plan?.want || ''}\n이 게임을 만든다. 주문서의 must가 하나라도 빠지면 실패다.\n\n주문서:\n`;
+      if (!plan?.kit) {
+        // 키트 없이: 수업 자료만 읽고 게임 전체를 처음부터 짠다
+        const { part, engine, template, color, scene, tried, ...order } = plan || {};
+        const { text: t, model } = await think(by, SOLO_SYS, head + JSON.stringify(order, null, 2), { lang, check: x => isHtml(x) && isSolo(x), ms, only: true, deep: true });
+        return res.json({ code: clean(t), model });
+      }
+      const { text: t, model } = await think(by, PARTS[plan?.part] ? partSys(plan.part) : (plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS) + HOUSE_RULES, head + JSON.stringify(plan, null, 2), { lang, check: isHtml, ms, only: true });
       return res.json({ code: clean(t), model });
     }
+    if (task === 'improve') {
+      const shots = (Array.isArray(req.body.shots) ? req.body.shots : []).filter(x => typeof x === 'string' && x.startsWith('data:image/')).slice(0, 4);
+      const user = `사용자가 말한 게임: ${idea || plan?.want || ''}\n꼭 있어야 하는 것: ${(plan?.must || []).join(' / ')}\n고민: ${plan?.decision || ''}\n\n심사와 테스트에서 나온 문제:\n- ${(problems || []).join('\n- ') || '없음. 더 재밌게 만들 곳을 스스로 찾는다'}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 사진 ${shots.length}장 (시작, 초반, 후반, 끝)\n\n코드:\n${code}`;
+      const { text: t, model } = await think(by, IMPROVE_SYS(PATCH_RULE), user, { lang, check: x => hasPatch(x) || (isHtml(x) && isSolo(x)), ms, only: true, deep: true, images: by === 'gemini' || !by ? shots : null });
+      const memo = (t.match(/^\s*(?:메모|Memo|Nota|メモ)\s*[:：]\s*(.+)$/im)?.[1] || '').trim().slice(0, 80);
+      const p = applyPatch(code, t);
+      if (p.done) return res.json({ code: p.code, changed: p.done, missed: p.missed, model, memo });
+      if (hasPatch(t) || !/<html|<!doctype/i.test(t)) throw new Error('고칠 곳을 찾지 못했어요');
+      return res.json({ code: clean(t.slice(t.search(/<!doctype|<html/i))), model, memo });
+    }
     if (task === 'judge') {
-      const shots = (Array.isArray(req.body.shots) ? req.body.shots : []).filter(x => typeof x === 'string' && x.startsWith('data:image/')).slice(0, 3);
+      const shots = (Array.isArray(req.body.shots) ? req.body.shots : []).filter(x => typeof x === 'string' && x.startsWith('data:image/')).slice(0, 4);
       const user = `사용자의 원래 아이디어: ${req.body.idea || '(없음)'}\n\n주문서:\n${JSON.stringify(plan)}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 사진 ${shots.length}장 첨부\n\n코드:\n${code}`;
       const limit = Math.min(Number(ms) || 60000, 120000);
       const done = await Promise.allSettled(team().judges.map(async name => {
@@ -654,7 +677,7 @@ export default async function handler(req, res) {
       return res.json({ by: t.model, problems: (parseJson(t.text).problems || []).map(String).slice(0, 4) });
     }
     if (task === 'fix') {
-      const { text: t, model } = await think(by, FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, { lang, check: x => hasPatch(x) || isHtml(x), ms });
+      const { text: t, model } = await think(by, isSolo(code) ? SOLO_FIX : FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, { lang, check: x => hasPatch(x) || isHtml(x), ms });
       const p = applyPatch(code, t);
       if (p.done) return res.json({ code: p.code, changed: p.done, missed: p.missed, model });
       if (hasPatch(t) || !/<html|<!doctype/i.test(t)) throw new Error('고칠 곳을 찾지 못했어요');
