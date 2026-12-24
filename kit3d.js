@@ -39,14 +39,14 @@ const GROUNDS = {
   city: () => tex(512, 512, (g, w, h) => { noise(g, w, h, '#4a4a52', 40, 12000); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 4; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, h); g.stroke(); } }, [40, 40]),
   road: () => tex(512, 512, (g, w, h) => { noise(g, w, h, '#3b3a40', 40, 9000); g.fillStyle = '#e9edf2'; g.fillRect(6, 0, 10, h); g.fillRect(w - 16, 0, 10, h); g.fillStyle = '#f3c623'; g.fillRect(w / 2 - 10, 0, 6, h); g.fillRect(w / 2 + 4, 0, 6, h); g.fillStyle = '#eef1f5'; [0.25, 0.75].forEach(p => g.fillRect(w * p - 4, 0, 8, h * 0.45)); }, [1, 60])
 };
-const SKIES = { sunset: [10, 2.5, 0.006, 0.86, 3, 0xf2a66b, 0xffb27a, 2.4], day: [2, 1, 0.003, 0.8, 45, 0xcfe3ff, 0xfff4e0, 2.6], night: [20, 0.2, 0.01, 0.9, -3, 0x141a33, 0x8899ff, 0.8], space: null };
+const SKIES = { sunset: [10, 2.5, 0.006, 0.86, 3, 0xf2a66b, 0xffb27a, 2.4], day: [2, 1, 0.003, 0.8, 45, 0xcfe3ff, 0xfff4e0, 2.6], night: [20, 0.2, 0.01, 0.9, -3, 0x1d2740, 0xaab6e8, 1.6], space: null };
 
 K3.setup = function (o) {
   o = o || {};
   K.init(); K.canvas.style.display = 'none';
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = o.sky === 'night' ? 0.45 : 0.9;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = o.sky === 'night' ? 0.85 : 0.9;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
   K.stage.insertBefore(renderer.domElement, K.canvas);
@@ -66,7 +66,7 @@ K3.setup = function (o) {
     scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false })));
     const es = new THREE.Scene(); es.background = new THREE.Color(0x3a3f7a); scene.environment = pmrem.fromScene(es).texture;
   }
-  hemi = new THREE.HemisphereLight(0xffffff, 0x3a3028, sk ? (o.sky === 'night' ? .35 : .8) : .5); scene.add(hemi);
+  hemi = new THREE.HemisphereLight(0xffffff, 0x3a3028, sk ? (o.sky === 'night' ? 1.3 : .8) : .5); scene.add(hemi);
   sun = new THREE.DirectionalLight(sk ? sk[6] : 0xbfd0ff, sk ? sk[7] : 2);
   sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 200 }); sun.shadow.bias = -0.0005;
   scene.add(sun); scene.add(sun.target);

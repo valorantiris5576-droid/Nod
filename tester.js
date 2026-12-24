@@ -91,7 +91,7 @@ export function testerMain() {
       copy.style.cssText += ';width:' + w + 'px;height:' + h + 'px;max-width:none';
       var css = [].map.call(document.querySelectorAll('style'), function (s) { return s.textContent.replace(/@font-face\s*{[^}]*}/g, ''); }).join('\n') + '*{animation:none!important;transition:none!important}';
       var box = document.createElement('div'), st = document.createElement('style'); st.textContent = css; box.appendChild(st); box.appendChild(copy);
-      box.style.cssText = 'width:' + w + 'px;height:' + h + 'px;font-family:' + K.font;
+      box.style.cssText = document.documentElement.style.cssText + ';width:' + w + 'px;height:' + h + 'px;font-family:' + K.font;
       var xml = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">' + new XMLSerializer().serializeToString(box) + '</foreignObject></svg>';
       try { c.drawImage(await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml)), 0, 0); o.toDataURL(); }
       catch (e) { o = document.createElement('canvas'); o.width = w; o.height = h; var raw = gl ? await load(glImg) : K.canvas; o.getContext('2d').drawImage(raw, 0, 0, w, h); }
