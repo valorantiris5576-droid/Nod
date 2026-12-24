@@ -87,7 +87,7 @@ let featCovers = load('ap-fcov', {});
 function featGames() {
   return FEAT.map(f => {
     const tx = f.t[lang] || f.t.ko;
-    return { id: f.id, feat: true, title: tx[0], oneLine: tx[1], genre: f.genre, pal: f.pal, tags: f.tags, plays: Math.max(plays[f.id] || 0, sharedPlays[f.id] || 0), cover: featCovers[f.id] || coverSVG({ id: f.id, title: tx[0], genre: f.genre }), fallback: coverSVG({ id: f.id, title: tx[0], genre: f.genre }) };
+    return { id: f.id, feat: true, title: tx[0], oneLine: tx[1], genre: f.genre, pal: f.pal, tags: f.tags, plays: Math.max(plays[f.id] || 0, sharedPlays[f.id] || 0), cover: coverSVG({ id: f.id }) };
   });
 }
 let sharedPlays = {};
