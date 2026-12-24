@@ -397,9 +397,39 @@ function planHtml(plan) {
   <p class="lbl">${t('win')}</p><p class="t" style="font-weight:500">${esc(plan.goal)}</p>
   <p class="lbl">${t('rules')}</p><ul>${(plan.rules || []).map(r => `<li>${esc(r)}</li>`).join('')}</ul>
   <p class="lbl">${t('controls')}</p>${(plan.controls || []).map(c => `<div class="ctl"><span class="key">${keyName[c.key] || esc(c.key)}</span>${esc(c.action)}</div>`).join('')}
+  <p class="lbl">${t('level')}</p>${t('levels').map((l, i) => `<button class="chip ${i === 1 ? 'on' : ''}" data-lv="${i}">${l}</button>`).join('')}
   <p class="lbl">${t('myWay')}</p>${chip('head', t('chipHead'))}${chip('mouth', t('chipMouth'))}${chip('blink', t('chipBlink'))}${chip('reduceMotion', t('chipMotion'))}
   <p class="d">${t('minutes', esc(plan.minutes || 3))}</p>
   <div class="two"><button class="b bg" id="rePlan">${icon('refresh')}${t('replan')}</button><button class="b bo" id="doBuild">${t('build')}</button></div>`;
+}
+
+const handsOn = () => !profile.handsFree && profile.mode !== 'head' && profile.mode !== 'voice';
+
+// 만든 게임을 글과 말로 설명한다. 목소리로 쓰는 사람은 설명이 끝나면 게임이 저절로 켜진다
+let telling = null;
+function explainGame(g) {
+  const p = g.plan, keyName = { ArrowLeft: t('keyL'), ArrowRight: t('keyR'), Space: t('keyM') };
+  const how = (p.controls || []).map(c => [keyName[c.key], String(c.action || '').replace(/^[^:：]{1,14}[:：]\s*/, '')]).filter(x => x[0] && x[1]);
+  openSheet(`<h3>${esc(g.title)}</h3><p class="d">${esc(t('madeFor', g.idea.slice(0, 60)))}</p>
+  <p class="t" style="font-weight:500">${esc(p.oneLine)}</p>
+  <p class="lbl">${t('win')}</p><p class="t" style="font-weight:500">${esc(p.goal)}</p>
+  <p class="lbl">${t('controls')}</p>${how.map(([k, v]) => `<div class="ctl"><span class="key">${k}</span>${esc(v)}</div>`).join('')}
+  <div class="two"><button class="b bo" id="exPlay">${t('exPlay')}</button><button class="b bg" id="exRedo">${t('exRedo')}</button></div>`);
+  const me = telling = {};
+  const hush = () => { telling = null; if (window.speechSynthesis) speechSynthesis.cancel(); };
+  const play = () => { if (telling !== me) return; hush(); closeSheet(); openGame(g); };
+  $('#exPlay').onclick = play;
+  $('#exRedo').onclick = () => { hush(); startCreate(g.idea, null, true); };
+  setTimeout(() => navSet($('#exPlay')), 80);
+  if (profile.mode !== 'voice' && !profile.speak) return;
+  const next = () => { if (profile.mode === 'voice' && telling === me && $('#exPlay') && shown('#sheetBg')) play(); };
+  if (!window.speechSynthesis) return setTimeout(next, 15000);
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance([g.title, p.oneLine, p.goal, ...how.map(x => x.join('. '))].join('. '));
+  u.lang = SPEECH[lang] || 'ko-KR';
+  u.onend = () => setTimeout(next, 1200);
+  setTimeout(() => { if (telling === me) speechSynthesis.speak(u); }, 200);
+  setTimeout(next, 45000);
 }
 
 async function startCreate(idea, id, auto) {
@@ -410,10 +440,14 @@ async function startCreate(idea, id, auto) {
   const began = Date.now();
   try { const r = await api('plan', { idea, profile: profileWords() }); plan = r.plan; crew = { team: r.team, spent: Date.now() - began }; }
   catch (e) { openSheet(`<h3>${t('planFail')}</h3><p class="d">${esc(e.message)}</p><div class="two"><button class="b bg" data-close>${t('close')}</button></div>`); return; }
-  if (auto) {
+  // 얼굴이나 목소리로 쓰는 사람에게는 고르는 창을 띄우지 않는다. 알아서 만들고, 다 되면 설명한다
+  if (auto || !handsOn()) {
     closeSheet();
-    try { const g = await buildGame(plan, idea, id, crew); $('#idea').value = ''; openGame(g); }
-    catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
+    try {
+      const g = await buildGame(plan, idea, id, crew);
+      $('#idea').value = '';
+      if (handsOn()) openGame(g); else explainGame(g);
+    } catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
     return;
   }
   openSheet(planHtml(plan));
@@ -423,6 +457,10 @@ async function startCreate(idea, id, auto) {
     try { const g = await buildGame(plan, idea, id, crew); $('#idea').value = ''; openGame(g); }
     catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
   };
+  $$('#sheet [data-lv]').forEach(c => c.onclick = () => {
+    $$('#sheet [data-lv]').forEach(x => x.classList.toggle('on', x === c));
+    plan.level = ['easy', 'normal', 'hard'][c.dataset.lv];
+  });
   $$('#sheet [data-pk]').forEach(c => c.onclick = () => { profile[c.dataset.pk] = !profile[c.dataset.pk]; save('ap-profile', profile); c.classList.toggle('on', profile[c.dataset.pk]); });
 }
 
@@ -833,12 +871,20 @@ function voiceCmd(text) {
   keys.slice(0, 6).forEach((k, i) => setTimeout(() => sendKey('tap', k), i * 260));
   if (keys.length) toast('♪ ' + text);
 }
+const MAKE = /만들어|make|create|crea(r|me)?|haz|作って|作る/i;
 function handleVoice(text) {
   text = String(text).trim();
   if (!text) return;
+  // 설명을 읽어 주는 스피커 소리를 명령으로 잘못 듣지 않는다
+  if (telling && window.speechSynthesis?.speaking) return;
   const w = text.match(WAKE);
   if (w) return startDict(text.slice(w.index + w[0].length).trim());
   if (/나가|메뉴|그만|닫기|뒤로 ?가|exit|menu|close|salir|cerrar|メニュー|閉じ|戻る/i.test(text)) return onMenu();
+  if (!current && !shown('#sheetBg') && !shown('#auth') && !shown('#loader') && MAKE.test(text)) {
+    // "좀비 게임 만들어 줘"처럼 무엇을 만들지까지 말했으면 바로 만든다
+    const what = text.replace(MAKE, ' ').replace(/게임|주세요|줘|please|a |game|juego|ゲーム|ください/gi, ' ').replace(/[\s.,!?]+/g, '');
+    if (what.length >= 2) { if (shown('#coach')) coachEnd(false); go('make'); $('#idea').value = text; toast('♪ ' + text); return startCreate(text, null, true); }
+  }
   if (!current || appNav) {
     if (shown('#coach') && /다음|next|siguiente|次/i.test(text)) return coachNext();
     const tb = VTAB.find(([re]) => re.test(text));
