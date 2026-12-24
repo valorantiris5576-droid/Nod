@@ -33,7 +33,7 @@ export async function makeGame({ plan, idea, team, api, test, say = () => {}, sp
     let bell = new Promise(r => { wake = r; });
     const ring = () => { waiting--; const w = wake; bell = new Promise(r => { wake = r; }); w(); };
     say('build', coders.length);
-    coders.forEach(by => call('build', { plan, by }, left() - 9000)
+    coders.forEach(by => call('build', { plan, idea, by }, left() - 9000)
       .then(r => { say('test'); return version(by, r.code, r.model); })
       .then(v => { made.push(v); if (!v.errors.length && !cleanAt) cleanAt = used(); }, e => failed.push(e)).then(ring));
     while (waiting > 0) {

@@ -17,6 +17,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const KEYS = 'ArrowLeft(고개 왼쪽), ArrowRight(고개 오른쪽), Space(입 벌리기)';
 
 const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디어와 플레이어 조작 프로필을 보고 짧고 재밌는 웹 게임 주문서를 만든다.
+가장 먼저 지킬 것 (주문한 게임을 만든다):
+- 사용자가 말한 게임을 만든다. 다른 게임이나 다른 직업, 다른 장소로 바꾸지 않는다. 바꾸면 나머지가 아무리 좋아도 실패다.
+- want에는 사용자가 원하는 게임을 한 문장으로 적고, must에는 그 게임을 그 게임답게 만드는 플레이 요소를 3~5개 적는다. 겉모습이 아니라 손으로 하는 일을 적는다. goal, loop, actions는 must를 전부 담아야 한다.
+- 유명한 게임 이름을 말하면 그 게임에서 실제로 하는 일을 떠올려 must에 적고, 그 재미를 세 가지 조작에 맞게 옮긴다. 대신 이름, 캐릭터, 지도, 무기 이름, 로고는 전부 새로 짓는다. 원래 게임 이름을 title이나 화면 글에 쓰지 않는다.
+- 사용자가 말한 이름, 장소, 물건이 있으면 그대로 넣는다. 음성으로 받아 적어 글자가 조금 틀렸으면 가장 비슷한 말로 이해한다.
 규칙:
 - 조작 키는 ${KEYS} 세 가지만 쓴다. 다 쓸 필요는 없다.
 - 게임의 모든 중요한 행동은 이 키들만으로 가능해야 한다. 마우스 드래그, 텍스트 입력, 빠른 연타가 필요하면 안 된다.
@@ -44,11 +49,14 @@ const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디�
 - 리듬/타이밍: 판정 창을 넉넉하게(0.4초 이상) 두고 박자를 화면 빛으로도 보여준다.
 - engine: 움직이고 피하고 모으고 쏘는 게임은 2d. 경영, 육성, 주식, 연애, 이야기, 퀴즈, 카드처럼 버튼과 숫자 위주는 ui. 3d는 사용자가 3D나 입체라고 직접 말했을 때만 쓴다(2분 안에 완성도를 내기 어렵다).
 - style: 색 3개는 게임의 장소에서 가져온다(예: 새벽 시장 = 젖은 아스팔트, 귤, 형광등). 보라/남색 우주, 네온 조합은 쓰지 않는다.
-- 모든 게임에는 세계, 주인공, 걸린 것이 있어야 한다. '숫자 세기', '버튼 누르기', '카운터'처럼 추상적인 아이디어가 오면 그대로 만들지 말고 진짜 상황으로 바꾼다. 예: 숫자 카운터 → 로켓 발사 관제실에서 카운트다운을 맞추는 관제사, 클릭 게임 → 망해가는 붕어빵 가게를 살리는 사장님.
-- 제목은 숫자나 설명 대신 기억에 남는 이름으로 짓는다. 예: '끝없는 숫자 카운터'(나쁨) → '발사 10초 전'(좋음).
+- 모든 게임에는 세계, 주인공, 걸린 것이 있어야 한다. 사용자가 한두 마디만 했으면 말한 것은 그대로 두고 빠진 것만 채운다.
+- 제목은 숫자나 설명 대신 기억에 남는 이름으로 짓는다.
 - 화면에 보이는 모든 글과 주문서 내용은 '출력 언어'로 쓴다.
 반드시 아래 JSON만 출력한다:
 ${ORDER_FORM}`;
+
+const MATCH_SYS = `사용자가 말한 게임과 기획자가 낸 주문서가 같은 게임인지 검사한다. 이름이 바뀐 것은 괜찮다(유명한 게임 이름은 일부러 새로 짓는다). 플레이어가 하는 일이 다르거나, 사용자가 말한 핵심이 빠졌으면 다른 게임이다.
+아래 JSON만 출력한다: {"same":true,"missing":"빠졌거나 달라진 것 한 문장, 없으면 빈 글자"}`;
 
 const BUILD_SYS = `너는 혼자서 작은 게임을 꾸준히 만들어 온 개발자야. 주문서를 받아 손맛 좋고 자기 색깔이 있는 HTML5 게임 하나를 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
@@ -596,18 +604,26 @@ export default async function handler(req, res) {
     const { task, idea, profile, plan, code, problems, lang, by, ms } = req.body || {};
     if (task === 'plan') {
       const want = `아이디어: ${idea}\n플레이어 조작 프로필: ${(profile || []).join(', ')}`;
-      let order = parseJson(await gemini(PLAN_SYS, want, true, lang, isJson, null, { ms: 40000 }));
+      const first = { ms: 40000 };
+      let order = parseJson(await gemini(PLAN_SYS, want, true, lang, isJson, null, first));
       const empty = gaps(order);
-      if (empty.length) {
+      // 다른 게임으로 바뀌었는지 가벼운 AI가 본다. 이 검사가 막혀도 만들기는 계속한다
+      let lost = '';
+      try {
+        const m = parseJson(await gemini(MATCH_SYS, `사용자가 말한 게임: ${idea}\n\n주문서:\n${JSON.stringify(order)}`, true, lang, isJson, null, { light: true, only: true, ms: 7000 }));
+        if (m.same === false) lost = String(m.missing || '사용자가 말한 게임이 아님');
+      } catch {}
+      if (empty.length || lost) {
+        const why = [lost && `사용자가 말한 게임과 달라: ${lost}. 사용자가 말한 게임으로 처음부터 다시 써.`, empty.length && `이 칸이 비었거나 양식과 달라: ${empty.join(', ')}.`].filter(Boolean).join(' ');
         try {
-          const again = parseJson(await gemini(PLAN_SYS, `${want}\n\n방금 낸 주문서에서 이 칸이 비었거나 양식과 달라: ${empty.join(', ')}. 나머지는 살리고 이 칸을 채워 전체 JSON을 다시 출력해.\n${JSON.stringify(order)}`, true, lang, isJson, null, { ms: 20000 }));
-          if (gaps(again).length < empty.length) order = again;
+          const again = parseJson(await gemini(PLAN_SYS, `${want}\n\n방금 낸 주문서의 문제: ${why} 전체 JSON을 다시 출력해.\n${lost ? '' : JSON.stringify(order)}`, true, lang, isJson, null, { ms: 20000, avoid: lost ? first.used : undefined }));
+          if (lost || gaps(again).length < empty.length) order = again;
         } catch {}
       }
       return res.json({ plan: fill(order), team: team() });
     }
     if (task === 'build') {
-      const { text: t, model } = await think(by, (plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS) + HOUSE_RULES, `주문서:\n${JSON.stringify(plan, null, 2)}`, { lang, check: isHtml, ms, only: true });
+      const { text: t, model } = await think(by, (plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS) + HOUSE_RULES, `사용자가 말한 게임: ${idea || plan?.want || ''}\n이 게임을 만든다. 주문서의 must가 하나라도 빠지면 실패다.\n\n주문서:\n${JSON.stringify(plan, null, 2)}`, { lang, check: isHtml, ms, only: true });
       return res.json({ code: clean(t), model });
     }
     if (task === 'judge') {
