@@ -1,6 +1,7 @@
 import { PATCH_RULE, applyPatch, hasPatch } from './_patch.js';
 import { team, ask, ping } from './_team.js';
 import { JUDGE_SYS, readScore, mergeScores } from './_judge.js';
+import { ORDER_FORM, HOUSE_RULES, gaps, fill } from './_order.js';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
@@ -13,16 +14,16 @@ let found = null;
 const LANG = { ko: '한국어', en: 'English', es: 'Español', ja: '日本語' };
 const BUSY = { ko: 'AI 서버가 지금 너무 붐벼요. 1분 뒤에 다시 해 주세요', en: 'The AI server is very busy right now. Please try again in a minute', es: 'El servidor de IA está muy ocupado. Inténtalo en un minuto', ja: 'AIサーバーが混み合っています。1分後にもう一度試してください' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const KEYS = 'ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space';
+const KEYS = 'ArrowLeft(고개 왼쪽), ArrowRight(고개 오른쪽), Space(입 벌리기)';
 
-const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디어와 플레이어 조작 프로필을 보고 짧고 재밌는 웹 게임 기획서를 만든다.
+const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디어와 플레이어 조작 프로필을 보고 짧고 재밌는 웹 게임 주문서를 만든다.
 규칙:
-- 조작 키는 ${KEYS} 중에서만 고르고 최대 5개까지 쓴다.
+- 조작 키는 ${KEYS} 세 가지만 쓴다. 다 쓸 필요는 없다.
 - 게임의 모든 중요한 행동은 이 키들만으로 가능해야 한다. 마우스 드래그, 텍스트 입력, 빠른 연타가 필요하면 안 된다.
 - 플레이어 프로필에 빠른 반응이 어렵다고 되어 있으면 아주 짧은 타이밍 판정을 피한다.
 - 한 판은 1~5분. 바로 이해되는 승리 조건.
 - 모든 사람이 즐겨야 한다: 고개(방향키)와 입(스페이스)만으로 끝까지 할 수 있고, 소리 없이도, 색을 구분 못 해도 할 수 있어야 한다. 장애를 위한 '쉬운 모드'가 아니라 처음부터 모두에게 똑같이 재밌는 설계를 한다.
-- actions는 버튼/키마다 효과를 정확한 숫자로 쓴다. 이 기획서가 그대로 코드와 테스트 기준이 된다.
+- actions는 버튼/키마다 효과를 정확한 숫자로 쓴다. 이 주문서가 그대로 코드와 테스트 기준이 된다.
 재미 설계 필수 규칙 (가장 중요, 하나라도 어기면 실패작):
 - 목표는 숫자가 들어간 한 문장이다. 예: '60초 안에 배달 10건 완료', '손님 8명에게 별점 4점 이상 받기', '결승선까지 2km 달리기'. 끝없이 계속되기만 하는 게임, 목표 없는 게임은 금지.
 - 처음 보는 사람이 3초 안에 이해한다. 규칙은 최대 3개. 좋은 것(금색, 초록)과 나쁜 것(빨강)이 색과 모양 둘 다로 확실히 다르다. 한 화면에 움직이는 물건 종류는 최대 3가지.
@@ -41,26 +42,25 @@ const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디�
 - 피하기/달리기/슈팅: 3차선 또는 좌우 이동, 패턴이 보이는 장애물, 코인 콤보, 피버.
 - 퍼즐(짝맞추기, 밀기): 커서 이동 + 스페이스 선택, 연쇄 보너스.
 - 리듬/타이밍: 판정 창을 넉넉하게(0.4초 이상) 두고 박자를 화면 빛으로도 보여준다.
-- template: 핵심 재미가 '자동차로 달리며 피하기' 단 하나뿐일 때만 race, '캐릭터가 앞으로 달리며 코인 모으고 피하기' 단 하나뿐일 때만 run. 요리, 배달, 손님, 주문, 수집, 퍼즐, 이야기, 경영처럼 다른 핵심 행동이 하나라도 섞이면 반드시 none으로 하고 그 게임만의 고유한 규칙을 설계한다. 사용자의 아이디어를 템플릿에 맞추려고 줄이거나 바꾸지 않는다.
-- look: template이 race나 run일 때 분위기. hero는 run일 때 주인공.
-- engine: 달리기, 피하기, 비행, 레이싱, 스포츠, 모험, 액션처럼 공간에서 움직이는 게임은 3d. 경영, 육성, 키우기, 주식, 타이쿤, 연애, 스토리, 퀴즈, 카드처럼 화면 버튼과 숫자 위주 게임은 ui. 아주 단순한 2D 아케이드만 2d.
+- engine: 움직이고 피하고 모으고 쏘는 게임은 2d. 경영, 육성, 주식, 연애, 이야기, 퀴즈, 카드처럼 버튼과 숫자 위주는 ui. 3d는 사용자가 3D나 입체라고 직접 말했을 때만 쓴다(2분 안에 완성도를 내기 어렵다).
+- style: 색 3개는 게임의 장소에서 가져온다(예: 새벽 시장 = 젖은 아스팔트, 귤, 형광등). 보라/남색 우주, 네온 조합은 쓰지 않는다.
 - 모든 게임에는 세계, 주인공, 걸린 것이 있어야 한다. '숫자 세기', '버튼 누르기', '카운터'처럼 추상적인 아이디어가 오면 그대로 만들지 말고 진짜 상황으로 바꾼다. 예: 숫자 카운터 → 로켓 발사 관제실에서 카운트다운을 맞추는 관제사, 클릭 게임 → 망해가는 붕어빵 가게를 살리는 사장님.
 - 제목은 숫자나 설명 대신 기억에 남는 이름으로 짓는다. 예: '끝없는 숫자 카운터'(나쁨) → '발사 10초 전'(좋음).
-- 화면에 보이는 모든 글과 기획서 내용은 '출력 언어'로 쓴다.
+- 화면에 보이는 모든 글과 주문서 내용은 '출력 언어'로 쓴다.
 반드시 아래 JSON만 출력한다:
-{"title":"짧은 제목","oneLine":"한 줄 설명","hook":"처음 10초에 빠져드는 순간","loop":"30초마다 반복되는 핵심 재미를 한 문장으로","state":["게임이 기억하는 값과 처음 값, 예: 현금 100000"],"actions":[{"input":"버튼 이름이나 키","effect":"누르면 정확히 무엇이 몇만큼 바뀌는지와 화면 반응"}],"progress":"갈수록 어떻게 어려워지고 무엇이 새로 열리는지","climax":"잊지 못할 마지막 순간","scene":"표지 그림용 영어 한 문단. 영화 포스터처럼 구체적인 한 장면: 누가(나이, 옷, 표정), 어디서(장소, 시간, 날씨), 무엇을 하는 극적인 순간인지, 카메라 각도와 빛","access":"손을 못 쓰거나 잘 못 보거나 못 듣는 사람도 똑같이 즐기는 방법","genre":"grow|puzzle|race|sim|action|etc","goal":"숫자가 들어간 한 문장 목표, 예: 60초 안에 배달 10건","goalTarget":10,"goalUnit":"건","timeLimit":60,"stages":["2단계 시작 안내 문구","마지막 단계 안내 문구"],"rules":["규칙1","규칙2","규칙3"],"controls":[{"key":"ArrowLeft","action":"무엇을 하는지"}],"minutes":3,"engine":"3d|ui|2d","template":"race|run|none","look":{"sky":"sunset|day|night","ground":"grass|sand|snow|city","hero":"robot|soldier|horse|car"},"color":"#RRGGBB"}`;
+${ORDER_FORM}`;
 
-const BUILD_SYS = `너는 슈퍼셀, 부두 같은 회사의 최고 모바일 게임 개발자야. 기획서를 받아 앱스토어 인기 게임처럼 예쁘고 손맛 좋은 HTML5 게임 하나를 만든다.
+const BUILD_SYS = `너는 혼자서 작은 게임을 꾸준히 만들어 온 개발자야. 주문서를 받아 손맛 좋고 자기 색깔이 있는 HTML5 게임 하나를 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
 
 가장 중요한 규칙: 화면에는 이미 window.K 라는 고급 그래픽 키트가 들어 있다. K를 불러오는 script src 태그를 절대 쓰지 않는다(이미 들어 있다). 모든 그림, 화면, 버튼, 효과, 소리는 반드시 K로 만든다.
 - Phaser나 다른 외부 스크립트, 외부 이미지, 폰트, 소리 파일, fetch는 쓰지 않는다. 캔버스나 DOM 요소를 직접 새로 만들지 않는다.
-- 단색 사각형이나 맨 원 하나로 주인공이나 물건을 그리면 실패다. 반드시 K.draw의 그림 도구를 조합하고, 그라디언트와 그림자를 쓴다.
+- 단색 사각형이나 맨 원 하나로 주인공이나 물건을 그리면 실패다. 반드시 K.draw의 그림 도구와 직접 그린 도형 여러 개를 조합한다.
 - alert, confirm, prompt, localStorage, 무한 루프 금지.
 
 K 사용법 (이것만 쓴다):
 - K.w, K.h: 화면 크기(세로 모바일). K.time: 흐른 시간(초). K.t.lose, K.t.win: 현재 언어의 '게임 오버', '성공!' 글자.
-- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]): 화면 아래 큰 터치 버튼. 기획서의 키마다 하나씩 만든다. label은 출력 언어로 짧게.
+- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]): 화면 아래 큰 터치 버튼. 주문서의 키마다 하나씩 만든다. label은 출력 언어로 짧게.
 - K.screen({title,sub,controls:[['ArrowLeft','설명'],['Space','설명']],color}) : 멋진 시작 화면. Promise를 돌려주고 스페이스나 터치로 닫힌다.
 - K.screen({title:K.t.lose,score,best:K.best(score),color}): 결과 화면. '다시 하기'가 자동으로 들어간다.
 - K.loop(update(dt), draw(c)): dt는 이미 플레이어 속도 설정이 곱해진 초 단위 시간이다. 모든 움직임과 타이머에 dt를 쓴다. draw의 c는 캔버스 2D 컨텍스트.
@@ -81,7 +81,7 @@ K 사용법 (이것만 쓴다):
 6. 마지막 줄에 start();
 
 로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
-- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
+- 주문서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
 - 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
 - 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
 - 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
@@ -107,7 +107,7 @@ K 사용법 (이것만 쓴다):
 - 화면에 보이는 모든 글은 '출력 언어'로 쓴다.
 
 목표와 안내 키트 (반드시 쓴다):
-- 시작 화면을 닫은 직후 const G = K.goal({ text: 기획서 goal 문장, target: goalTarget, unit: goalUnit, time: timeLimit(없으면 0), stages: 기획서 stages, win: () => 승리 결과 화면, lose: () => 실패 결과 화면 }) 를 호출한다. 화면 위에 목표, 진행 막대, 남은 시간이 자동으로 뜨고, 단계 안내 문구도 자동으로 뜬다.
+- 시작 화면을 닫은 직후 const G = K.goal({ text: 주문서 goal 문장, target: goalTarget, unit: goalUnit, time: timeLimit(없으면 0), stages: 주문서 stages, win: () => 승리 결과 화면, lose: () => 실패 결과 화면 }) 를 호출한다. 화면 위에 목표, 진행 막대, 남은 시간이 자동으로 뜨고, 단계 안내 문구도 자동으로 뜬다.
 - 목표에 가까워지는 일이 생길 때마다 G.add(1) 또는 G.set(값). 목표를 채우면 win이 자동으로 불린다. 시간이 끝나면 lose가 자동으로 불린다.
 - K.hint('짧은 안내') 로 화면 가운데에 큰 안내를 2~3초 띄울 수 있다. 처음 시작할 때와 새 요소가 나올 때 쓴다.
 - K.screen 시작 화면의 sub에는 목표 문장을 그대로 넣는다.
@@ -115,13 +115,13 @@ K 사용법 (이것만 쓴다):
 - 어지러움 금지: 3D에서는 카메라를 돌리지 않는다(K3.follow 기본값 유지). 흔들림(K.fx.shake, K3.shake)은 부딪혔을 때만 0.3 이하로. 시작 속도는 느리게 하고 서서히 빨라지게.
 `;
 
-const BUILD_UI_SYS = `너는 토스, 카카오 같은 회사의 최고 모바일 앱 디자이너 겸 게임 개발자야. 기획서를 받아 진짜 앱처럼 생긴 고퀄 "앱 화면형 게임" 하나를 HTML로 만든다.
+const BUILD_UI_SYS = `너는 혼자서 작은 경영/이야기 게임을 만들어 온 개발자야. 주문서를 받아 진짜 그 세계에서 쓸 법한 앱처럼 생긴 "앱 화면형 게임" 하나를 HTML로 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
 화면에는 이미 window.K 키트와 K.ui 앱 화면 키트가 있다. 반드시 이걸로 만든다. script src, import, 외부 파일, fetch, localStorage 금지. 이모지 금지. 사람 얼굴 그림 금지(대신 u-face 표정 아이콘).
 
 K.ui 사용법:
 - K.ui.mount({color:'#강조색', tabs:[{id,label,icon:'chart'|'home'|'book'|'chat'|'trophy'|'shop'|'star'|'user',on:true,lock:true}], onTab:(id,locked)=>{}, html:'화면 HTML'}) 를 맨 처음 한 번 부른다. tabs는 3~4개, 첫 탭 빼고는 lock:true로 시작해서 진행하면 K.ui.unlock(id)로 연다.
-- 화면 HTML에 쓰는 클래스 (이것만으로 고급스럽게 꾸며진다):
+- 화면 HTML에 쓰는 클래스 (이것만으로 꾸며진다):
   u-top(맨 위 줄) 안에 u-logo(제목 첫 글자), u-title(<b>DAY 1</b> + u-prog 진행바), u-pill(상점 등 작은 버튼, <span class="u-coin"></span> 가능)
   u-stats > u-stat(<small>이름</small><b>값</b>) 2~3개
   u-goal: "다음 목표까지 얼마" 줄 + u-prog. 항상 다음 목표를 보여준다.
@@ -144,7 +144,7 @@ K.ui 사용법:
 - K.sfx.coin('체결'), click, hit, power, win, lose(자막은 출력 언어). K.screen({title, sub, color})로 시작/결과 화면. 결과에는 score와 best:K.best(score).
 
 로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
-- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
+- 주문서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
 - 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
 - 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
 - 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
@@ -161,7 +161,7 @@ K.ui 사용법:
 8. 한 화면에 정보가 넘치지 않게, 카드 단위로 정리한다. 화면 글은 모두 '출력 언어'.
 
 목표와 안내 키트 (반드시 쓴다):
-- 시작 화면을 닫은 직후 const G = K.goal({ text: 기획서 goal 문장, target: goalTarget, unit: goalUnit, time: timeLimit(없으면 0), stages: 기획서 stages, win: () => 승리 결과 화면, lose: () => 실패 결과 화면 }) 를 호출한다. 화면 위에 목표, 진행 막대, 남은 시간이 자동으로 뜨고, 단계 안내 문구도 자동으로 뜬다.
+- 시작 화면을 닫은 직후 const G = K.goal({ text: 주문서 goal 문장, target: goalTarget, unit: goalUnit, time: timeLimit(없으면 0), stages: 주문서 stages, win: () => 승리 결과 화면, lose: () => 실패 결과 화면 }) 를 호출한다. 화면 위에 목표, 진행 막대, 남은 시간이 자동으로 뜨고, 단계 안내 문구도 자동으로 뜬다.
 - 목표에 가까워지는 일이 생길 때마다 G.add(1) 또는 G.set(값). 목표를 채우면 win이 자동으로 불린다. 시간이 끝나면 lose가 자동으로 불린다.
 - K.hint('짧은 안내') 로 화면 가운데에 큰 안내를 2~3초 띄울 수 있다. 처음 시작할 때와 새 요소가 나올 때 쓴다.
 - K.screen 시작 화면의 sub에는 목표 문장을 그대로 넣는다.
@@ -169,7 +169,7 @@ K.ui 사용법:
 - 어지러움 금지: 3D에서는 카메라를 돌리지 않는다(K3.follow 기본값 유지). 흔들림(K.fx.shake, K3.shake)은 부딪혔을 때만 0.3 이하로. 시작 속도는 느리게 하고 서서히 빨라지게.
 `;
 
-const BUILD3D_SYS = `너는 최고의 모바일 3D 게임 개발자야. 기획서를 받아 앱스토어 인기 3D 게임처럼 멋진 HTML5 3D 게임 하나를 만든다.
+const BUILD3D_SYS = `너는 혼자서 작은 3D 게임을 만들어 온 개발자야. 주문서를 받아 손맛 좋은 HTML5 3D 게임 하나를 만든다.
 출력은 완전한 HTML 파일 하나뿐이다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다.
 
 화면에는 이미 두 개의 키트가 있다. 3D는 window.K3, 버튼·점수판·화면·효과음은 window.K. 반드시 이 둘만 쓴다.
@@ -189,13 +189,13 @@ K3 (3D):
 - K3.loop(dt => {...}) 매 프레임. dt는 플레이어 속도 설정이 곱해진 초. 렌더링은 자동.
 
 K (화면):
-- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]) 기획서 키마다 큰 버튼. label은 출력 언어.
+- K.buttons([{key:'ArrowLeft',label:'왼쪽'},{key:'Space',label:'점프'}]) 주문서 키마다 큰 버튼. label은 출력 언어.
 - K.down('ArrowLeft') 누르는 동안 true, K.pressed('Space') 눌린 순간 한 번 true. 키: ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Space.
 - K.hud([{label:'코인',value:3}]) 값이 바뀔 때만 호출.
 - await K.screen({title,sub,controls:[['ArrowLeft','설명']],color}) 시작 화면. await K.screen({title:K.t.lose,score,best:K.best(score),color}) 결과 화면.
 - K.sfx.coin('자막'), jump, hit, power, win, lose, click. K.fx.pop(x,y,'+1',색). K.lerp, K.clamp, K.rand, K.randi, K.pick.
 
-예시 (이 구조를 따르되 기획서에 맞게 완전히 바꾼다):
+예시 (이 구조를 따르되 주문서에 맞게 완전히 바꾼다):
 K3.ready.then(async () => {
   K3.setup({ sky: 'sunset', ground: 'road', side: 'grass', roadWidth: 12 });
   const hero = await K3.model('robot', { size: 2 }); K3.add(hero, 0, 0, 0); hero.play('Running');
@@ -225,7 +225,7 @@ K3.ready.then(async () => {
 });
 
 로직 정확성 규칙 (가장 중요, 겉모습보다 우선):
-- 기획서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
+- 주문서 actions의 효과를 그대로 구현한다. 버튼 글자와 실제 효과와 나오는 메시지가 항상 일치해야 한다(사기를 눌렀는데 손절 메시지가 나오면 실패).
 - 모든 값은 상태 객체 하나에 두고, 값이 바뀌는 곳은 함수 하나로 모은다. 화면은 상태를 보고 다시 그린다.
 - 할 수 없는 행동(돈 부족, 보유 0주 등)은 버튼을 비활성화하거나 이유를 자막으로 알려 준다. 숫자가 음수가 되거나 NaN이 되면 안 된다.
 - 시간 제한이 있으면 남은 시간을 크게 보여주고, 끝나면 목표 달성 여부를 정확히 판정한다.
@@ -245,7 +245,7 @@ K3.ready.then(async () => {
 - 이모지(그림 문자)는 화면 글, 점수판, 버튼, 그림 어디에도 절대 쓰지 않는다. 아이콘이 필요하면 K.draw 도구나 도형으로 그린다.
 
 목표와 안내 키트 (반드시 쓴다):
-- 시작 화면을 닫은 직후 const G = K.goal({ text: 기획서 goal 문장, target: goalTarget, unit: goalUnit, time: timeLimit(없으면 0), stages: 기획서 stages, win: () => 승리 결과 화면, lose: () => 실패 결과 화면 }) 를 호출한다. 화면 위에 목표, 진행 막대, 남은 시간이 자동으로 뜨고, 단계 안내 문구도 자동으로 뜬다.
+- 시작 화면을 닫은 직후 const G = K.goal({ text: 주문서 goal 문장, target: goalTarget, unit: goalUnit, time: timeLimit(없으면 0), stages: 주문서 stages, win: () => 승리 결과 화면, lose: () => 실패 결과 화면 }) 를 호출한다. 화면 위에 목표, 진행 막대, 남은 시간이 자동으로 뜨고, 단계 안내 문구도 자동으로 뜬다.
 - 목표에 가까워지는 일이 생길 때마다 G.add(1) 또는 G.set(값). 목표를 채우면 win이 자동으로 불린다. 시간이 끝나면 lose가 자동으로 불린다.
 - K.hint('짧은 안내') 로 화면 가운데에 큰 안내를 2~3초 띄울 수 있다. 처음 시작할 때와 새 요소가 나올 때 쓴다.
 - K.screen 시작 화면의 sub에는 목표 문장을 그대로 넣는다.
@@ -513,11 +513,19 @@ export default async function handler(req, res) {
     if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY가 설정되지 않았어요');
     const { task, idea, profile, plan, code, problems, lang, by, ms } = req.body || {};
     if (task === 'plan') {
-      const t = await gemini(PLAN_SYS, `아이디어: ${idea}\n플레이어 조작 프로필: ${(profile || []).join(', ')}`, true, lang, isJson);
-      return res.json({ plan: parseJson(t), team: team() });
+      const want = `아이디어: ${idea}\n플레이어 조작 프로필: ${(profile || []).join(', ')}`;
+      let order = parseJson(await gemini(PLAN_SYS, want, true, lang, isJson, null, { ms: 40000 }));
+      const empty = gaps(order);
+      if (empty.length) {
+        try {
+          const again = parseJson(await gemini(PLAN_SYS, `${want}\n\n방금 낸 주문서에서 이 칸이 비었거나 양식과 달라: ${empty.join(', ')}. 나머지는 살리고 이 칸을 채워 전체 JSON을 다시 출력해.\n${JSON.stringify(order)}`, true, lang, isJson, null, { ms: 20000 }));
+          if (gaps(again).length < empty.length) order = again;
+        } catch {}
+      }
+      return res.json({ plan: fill(order), team: team() });
     }
     if (task === 'build') {
-      const { text: t, model } = await think(by, plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, { lang, check: isHtml, ms });
+      const { text: t, model } = await think(by, (plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS) + HOUSE_RULES, `주문서:\n${JSON.stringify(plan, null, 2)}`, { lang, check: isHtml, ms });
       return res.json({ code: clean(t), model });
     }
     if (task === 'judge') {
