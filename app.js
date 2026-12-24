@@ -1,6 +1,7 @@
 import { FaceControl } from './face.js';
 import { T, LANGS, SPEECH, SEED_TEXT } from './i18n.js';
 import { FIREBASE } from './auth-config.js';
+import { runTest, testerMain } from './tester.js';
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -261,45 +262,8 @@ function bridgeMain(S) {
   function tap(k) { fire('keydown', k); setTimeout(function () { fire('keyup', k); }, 90); }
   window.addEventListener('message', function (e) { var d = e.data || {}; if (!d.ap) return; if (d.type === 'down') down(d.key); if (d.type === 'up') up(d.key); if (d.type === 'tap') tap(d.key); if (d.type === 'settings') { window.ANYPLAY.speed = d.speed; window.ANYPLAY.reduceMotion = d.reduceMotion; } });
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function txt(el) { return (el && (el.innerText || el.textContent) || '').replace(/\s+/g, ' ').trim(); }
-  function snap() { return [].map.call(document.querySelectorAll('.u-stat b,.u-big,.k-chip,.u-say b,.u-goal,.u-story,.u-seg .on,.u-item.on,.u-btn small,.u-card h3,.desc small'), txt).join(' | ').slice(0, 320); }
-  function small(c) { var o = document.createElement('canvas'), w = 320, h = Math.round(c.height * w / c.width) || 560; o.width = w; o.height = h; o.getContext('2d').drawImage(c, 0, 0, w, h); return o.toDataURL('image/jpeg', .62); }
-  function shot(tag) {
-    try {
-      if (window.K3 && window.K3.renderer) { window.K3.onRender = function (c) { send({ type: 'shot', tag: tag, img: small(c) }); }; return; }
-      var cv = window.K && window.K.canvas;
-      if (cv && cv.style.display !== 'none' && cv.width) send({ type: 'shot', tag: tag, img: small(cv) });
-    } catch (e) {}
-  }
-  async function play() {
-    await wait(S.three ? 4000 : 900);
-    tap(' '); await wait(1200);
-    shot('start');
-    send({ type: 'log', msg: 'Start state: ' + snap() });
-    var ui = document.querySelector('.k-ui');
-    if (ui) {
-      var seen = {}, n = 0;
-      for (var round = 0; round < 2 && n < 18; round++) {
-        var btns = [].filter.call(document.querySelectorAll('.k-ui button,.k-ui [data-act]'), function (b) { return b.offsetParent && !b.disabled; });
-        for (var i = 0; i < btns.length && n < 18; i++) {
-          var b = btns[i], label = txt(b).slice(0, 30);
-          if (!label || seen[label + round] || !document.contains(b)) continue;
-          seen[label + round] = 1; n++;
-          var before = snap(); send({ type: 'log', msg: 'PRESS [' + label + ']' });
-          b.click(); await wait(450);
-          var after = snap(); send({ type: 'log', msg: before === after ? '  -> no visible change' : '  -> now: ' + after });
-        }
-      }
-    } else {
-      var keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '];
-      for (var j = 0; j < 26; j++) { var k = j % 4 === 3 ? ' ' : keys[Math.floor(Math.random() * 4)]; tap(k); await wait(170); }
-      shot('mid'); await wait(300);
-      send({ type: 'log', msg: 'After random play: ' + snap() });
-    }
-    tap(' '); await wait(400);
-    send({ type: 'done', nodes: document.body ? document.body.getElementsByTagName('*').length : 0, canvases: document.getElementsByTagName('canvas').length });
-  }
-  window.addEventListener('load', function () { send({ type: 'ready' }); if (S.autotest) play(); });
+  if (S.autotest) window.__bridge = { send: send, wait: wait, down: down, up: up, tap: tap, three: !!S.three };
+  window.addEventListener('load', function () { send({ type: 'ready' }); });
 }
 const BRIDGE = '(' + bridgeMain.toString() + ')(__S__);';
 
@@ -320,42 +284,14 @@ function inject(code, opts) {
   if (!KIT) toast('kit.js missing');
   let b = '<script>' + BRIDGE.replace('__S__', JSON.stringify({ lang, ...opts })) + '<\/script><script>' + KIT + '<\/script>';
   if (/\bK3\./.test(code) && !/importmap/.test(code)) b += '<script>window.K3={ready:new Promise(function(r){window.__k3ready=r})}<\/script>' + MAP3D + '<script type="module">' + KIT3D + '<\/script>';
+  if (opts?.autotest) b += '<script>(' + testerMain.toString() + ')();<\/script>';
   if (/<head[^>]*>/i.test(code)) return code.replace(/<head[^>]*>/i, m => m + b);
   if (/<html[^>]*>/i.test(code)) return code.replace(/<html[^>]*>/i, m => m + '<head>' + b + '</head>');
   return b + code;
 }
 
-function runTest(code) {
-  return new Promise(resolve => {
-    const f = document.createElement('iframe');
-    f.setAttribute('sandbox', 'allow-scripts');
-    f.style.cssText = 'position:fixed;left:-10000px;top:0;width:360px;height:640px;border:0';
-    const errors = [], log = [], shots = [];
-    let done = false;
-    const onMsg = e => {
-      if (e.source !== f.contentWindow) return;
-      const d = e.data || {};
-      if (!d.ap) return;
-      if (d.type === 'error') errors.push(d.msg);
-      if (d.type === 'log' && log.length < 70) log.push(String(d.msg).slice(0, 360));
-      if (d.type === 'shot' && shots.length < 3 && typeof d.img === 'string') shots.push(d.img);
-      if (d.type === 'done') finish(d);
-    };
-    function finish(stats) {
-      if (done) return;
-      done = true;
-      window.removeEventListener('message', onMsg);
-      f.remove();
-      if (!stats) errors.push('The game did not finish loading and responding in time. It may be frozen, have an infinite loop, or a script error');
-      else if (stats.nodes < 3 && stats.canvases === 0) errors.push('Nothing was drawn on the screen');
-      const out = [...new Set(errors)].slice(0, 8); out.log = log; out.shots = shots; resolve(out);
-    }
-    window.addEventListener('message', onMsg);
-    f.srcdoc = inject(code, { autotest: true, speed: 1, reduceMotion: true, three: /\bK3\./.test(code) });
-    document.body.appendChild(f);
-    setTimeout(() => finish(null), /\bK3\./.test(code) ? 28000 : 22000);
-  });
-}
+const usesK3 = code => /\bK3\./.test(code);
+const testGame = code => runTest(inject(code, { autotest: true, speed: 1, reduceMotion: true, three: usesK3(code) }), usesK3(code));
 
 function setStep(i, state, note) {
   const li = $$('#steps li')[i];
@@ -387,11 +323,11 @@ async function buildGame(plan, idea, id) {
     }
 
     setStep(2, 'on', t('nTesting'));
-    let errors = await runTest(code);
+    let errors = await testGame(code);
     if (errors.length) {
       setStep(2, 'on', t('nFound', errors.length));
       const fixed = (await api('fix', { code, problems: errors })).code;
-      const again = await runTest(fixed);
+      const again = await testGame(fixed);
       if (again.length <= errors.length) { code = fixed; errors = again; }
     }
     setStep(2, errors.length ? 'fail' : 'done', errors.length ? t('nLeft') : '');
@@ -407,7 +343,7 @@ async function buildGame(plan, idea, id) {
         if (round === 2) break;
         setStep(3, 'on', t('nBelow', j.score));
         const better = (await api('fix', { code, problems: j.problems })).code;
-        const check = await runTest(better);
+        const check = await testGame(better);
         if (check.length > errors.length) break;
         code = better; errors = check; log = check.log || []; shots = check.shots || [];
       }
