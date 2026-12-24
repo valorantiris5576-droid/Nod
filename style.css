@@ -282,3 +282,4 @@ p { margin: 0; }
 .tr-bar { height: 10px; margin-top: 18px; background: var(--soft); overflow: hidden; }
 .tr-bar i { display: block; width: 40%; height: 100%; background: var(--red); animation: trBar 1.4s linear infinite alternate; }
 @keyframes trBar { to { transform: translateX(150%); } }
+.coach:not(.hidden) ~ .toast { display: none; }
