@@ -5,7 +5,7 @@
 
 https://nod-iota-blond.vercel.app
 
-*Nod turns a spoken idea into a playable game, and every game can be played with only your head and mouth. Several AIs build it, play it, score it and fix it in under two minutes.*
+*Nod turns a spoken idea into a playable game, and every game can be played with only your head and mouth. Several AIs build it, play it, score it and improve it, all within five minutes.*
 
 ## 조작
 
@@ -23,7 +23,9 @@ https://nod-iota-blond.vercel.app
 2. **만들기** `maker.js`: 개발 AI들이 같은 주문서로 동시에 따로 만든다.
 3. **플레이** `tester.js`: 숨은 창에서 진짜로 켜서 고개와 입 신호를 넣는다. 주인공이 움직이는지, 목표를 채우면 결과 화면이 나오는지 보고 사진 3장을 찍는다.
 4. **평가** `api/_judge.js`: 평가 AI들이 분명함, 재미, AI 티 없음, 고개와 입으로 가능한지를 10점씩 매긴다. 평균 35점 이상이고 버그가 없어야 통과.
-5. **고치기** `api/_patch.js`: 떨어지면 바뀌는 부분만 고쳐서 3번으로 돌아간다. 1분 40초가 지나면 새로 고치지 않고, 2분 안에 가장 좋은 버전을 낸다.
+5. **더 재밌게 고치기** `api/_lesson.js`, `api/_patch.js`: 만든 AI가 플레이 기록과 화면 사진을 보고 지루한 곳을 찾아 바뀌는 부분만 고친 뒤 3번으로 돌아간다. 통과했어도 한 번은 한다. 4분이 지나면 새로 고치지 않고, 5분 안에 가장 좋은 버전을 낸다.
+
+게임 코드는 AI가 처음부터 전부 짠다. `api/_lesson.js`는 부품이 아니라 수업 자료다(재밌는 이유 여덟 가지와 기술 조각). 모든 게임이 함께 쓰는 것은 고개, 입, 목소리, 버튼 입력과 최고 기록을 이어 주는 `nod-base.js`뿐이다. 테스터는 같은 게임을 잘하는 사람과 가만히 있는 사람으로 동시에 해 보고, 결과가 비슷하면 떨어뜨린다. 주소 끝에 `?kit=1`을 붙이면 예전처럼 미리 만든 부품으로 만든다(비교용).
 
 ## 켜기
 
