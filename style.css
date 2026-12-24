@@ -347,3 +347,4 @@ html, body { background: #06060a; font-family: "Pretendard Variable", Pretendard
 .co-ch span { display: flex; flex-direction: column; gap: 2px; }
 .co-ch b { font-size: 16px; font-weight: 800; }
 .co-ch small { font-size: 12px; font-weight: 600; opacity: .75; }
+.coach:not(.hidden) ~ .toast { display: none; }
