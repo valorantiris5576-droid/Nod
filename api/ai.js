@@ -1,4 +1,6 @@
 import { PATCH_RULE, applyPatch, hasPatch } from './_patch.js';
+import { team, ask, ping } from './_team.js';
+import { JUDGE_SYS, readScore, mergeScores } from './_judge.js';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
@@ -263,25 +265,10 @@ const REMIX_SYS = `너는 게임 설정 편집기야. 지금 게임 설정 JSON�
 요청과 관계없는 값은 그대로 둔다. 요청이 제목이나 분위기를 바꾸면 title과 sub도 어울리게 바꾼다.
 반드시 JSON만 출력한다.`;
 
-const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서와 HTML 게임 코드를 보고 10점 만점으로 채점한다. 앱 화면형(K.ui) 게임이면 진짜 앱처럼 보이는지, coach 안내, 다음 목표, 캐릭터 대사, 잠긴 탭 해제가 있는지 본다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 3D 게임이면 K3.model 진짜 3D 모델을 썼는지, 배경이 꽉 찼는지, K3.ready.then 안에 코드가 있는지, import를 쓰지 않았는지도 본다.
-기준: K.screen으로 시작 화면과 결과 화면을 만들었는가, K.buttons로 기획서의 키마다 버튼을 만들었는가, 주인공과 물건을 K.draw 도구로 예쁘게 그렸는가(맨 사각형이나 맨 원이면 크게 감점), 배경이 꽉 차고 살아 있는가, 점수를 얻을 때 효과와 소리가 있는가, 기획서의 키만으로 끝까지 할 수 있는가, 색만으로 구분하지 않는가, 글자 18px 이상인가, dt로 움직이는가, 버그나 멈출 위험이 없는가, 외부 스크립트나 Phaser를 쓰지 않았는가, 화면 글이 출력 언어인가, 이모지를 하나라도 썼는가(쓰면 크게 감점).
-플레이 기록이 함께 오면 가장 먼저 본다. 기록은 AI 테스터가 실제로 버튼을 눌러 본 결과다.
-- PRESS [버튼] 다음 줄의 변화와 자막이 버튼 이름, 기획서 actions와 맞는지 하나씩 확인한다.
-- 버튼 이름과 다른 메시지, 바뀌어야 할 값이 안 바뀜, 이상한 숫자(음수, NaN, undefined), 아무 반응 없는 버튼, 시작 화면에서 넘어가지 않음은 모두 로직 버그다.
-- 로직 버그가 하나라도 있으면 logic을 true로 하고, problems에 '어떤 버튼을 눌렀을 때 무엇이 잘못됐고 어떻게 바뀌어야 하는지'를 구체적으로 쓴다.
-재미 심사 (가장 중요): 이 게임을 처음 본 고등학생이 3분 뒤에 '한 판 더'를 누르겠는가?
-- K.goal을 쓰지 않았거나, 숫자가 있는 목표가 화면에 안 보이거나, 목표를 채워도 끝나지 않으면 fun을 true로 하고 6점 이하.
-- 규칙이 3초 안에 이해되지 않거나, 시작 화면 sub에 목표가 없으면 감점.
-- 카메라 회전, 큰 흔들림, 너무 빠른 시작 속도, 잦은 번쩍임처럼 어지러운 요소가 있으면 visual을 true로 하고 problems에 어떻게 줄일지 쓴다.
-- 플레이 기록에 GOAL 줄이 하나도 없으면 목표 진행이 안 되는 버그다. logic을 true로.
-- 사용자의 원래 아이디어가 오면 그 핵심이 게임에 진짜로 들어 있는지 본다. 예: '요리 배달 레이싱'인데 요리나 배달이 없고 달리기만 있으면 fun을 true로 하고 크게 감점한다.
-- 기획서의 hook, loop, progress, climax가 코드에 실제로 구현됐는지 본다. 시간이 지나도 똑같으면 실패다.
-- 선택에 의미가 있는가, 점수와 보상이 눈에 보이는가, 실패해도 다시 하고 싶은가, 끝에 기억에 남는 순간이 있는가.
-- 숫자만 올라가는 게임, 버튼 하나만 계속 누르는 게임, 목표가 없는 게임은 5점 이하.
-- 재미가 부족하면 fun을 true로 하고, problems에 '무엇을 추가하거나 바꾸면 더 재밌어지는지'를 구체적인 규칙과 숫자로 쓴다.
-반드시 아래 JSON만 출력한다:
-{"score":0,"logic":false,"visual":false,"fun":false,"problems":["고칠 점을 구체적으로"]}
-화면 캡처가 오면 진짜 눈으로 보듯 판단한다: 검거나 빈 화면, 화면 밖으로 나간 물건, 너무 작거나 안 보이는 주인공, 글자 겹침, 허전한 배경, 낮은 대비, 촌스러운 색 조합, 맨 도형으로 대충 그린 물건. 하나라도 있으면 visual을 true로 하고 problems에 '화면 어디가 어떻게 이상하고 어떻게 고칠지' 구체적으로 쓴다.`;
+const CHECK_SYS = `너는 꼼꼼한 코드 검사원이야. 다른 AI가 쓴 HTML 게임 코드에서 플레이를 망치는 진짜 버그만 찾는다: 정의 안 된 변수나 함수, 다시 시작할 때 초기화 안 되는 값, 절대 참이 안 되는 조건, 목표(G.add/G.set)가 안 올라가는 길, 끝난 뒤에도 도는 타이머, 음수나 NaN이 되는 값, 끝나지 않는 상태.
+window.K와 window.K3는 이미 있는 키트이고 정상이다. 말투나 디자인, 취향은 적지 않는다. 확실하지 않으면 적지 않는다. (중간 생략) 표시가 있으면 안 보이는 부분은 문제 삼지 않는다.
+아래 JSON만 출력한다. 버그가 없으면 빈 배열:
+{"problems":["어느 줄(코드 조각)이 왜 잘못됐고 무엇으로 바꿔야 하는지 한 문장, 최대 4개"]}`;
 
 const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친다. 설명, 마크다운은 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.
 ${PATCH_RULE}`;
@@ -336,7 +323,7 @@ async function models() {
 }
 
 async function call(model, system, user, json, think, ms, imgs) {
-  const cfg = json ? { responseMimeType: 'application/json', temperature: 0.6 } : { temperature: 0.8, maxOutputTokens: 60000 };
+  const cfg = json ? { responseMimeType: 'application/json' } : { maxOutputTokens: 60000 };
   if (think) cfg.thinkingConfig = { thinkingLevel: 'low' };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
@@ -358,21 +345,24 @@ async function call(model, system, user, json, think, ms, imgs) {
   }
 }
 
-async function gemini(system, user, json, lang, check, images) {
+async function gemini(system, user, json, lang, check, images, opt = {}) {
   const imgs = (images || []).filter(s => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 3).map(s => ({ inlineData: { mimeType: s.slice(5, s.indexOf(';')), data: s.slice(s.indexOf(',') + 1) } }));
   user = `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`;
-  const end = Date.now() + 270000;
+  const end = Date.now() + Math.min(270000, opt.ms || 270000);
   let last = '';
-  for (const model of await models()) {
+  let list = await models();
+  // 심사는 만든 모델 말고 다른 모델이 먼저 한다
+  if (opt.avoid) list = [...list.filter(m => m !== opt.avoid), ...list.filter(m => m === opt.avoid)];
+  for (const model of list) {
     for (let i = 0; i < 2; i++) {
       const left = end - Date.now();
-      if (left < 8000) throw new Error(BUSY[lang] || BUSY.ko);
+      if (left < Math.min(8000, (opt.ms || 270000) / 3)) throw new Error(BUSY[lang] || BUSY.ko);
       let r = await call(model, system, user, json, true, left, imgs);
       if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now(), imgs);
       if (r.ok) {
         const d = await r.json();
         const text = (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-        if (text && (!check || check(text))) { good = model; return text; }
+        if (text && (!check || check(text))) { if (!opt.avoid) good = model; opt.used = model; return text; }
         last = text ? 'bad output' : 'empty output';
         continue;
       }
@@ -489,6 +479,19 @@ function parseJson(t) {
   return JSON.parse(a >= 0 && b > a ? s.slice(a, b + 1) : s);
 }
 
+// 이름으로 AI를 골라 부른다. 답이 양식에 안 맞으면 한 번만 다시 묻는다.
+async function think(by, system, user, { json, lang, check, ms }) {
+  ms = Math.min(Number(ms) || 270000, 270000);
+  if (!by || by === 'gemini') { const o = { ms }; return { text: await gemini(system, user, json, lang, check, null, o), model: o.used }; }
+  if (!team().coders.includes(by) && by !== team().checker) throw new Error('모르는 AI예요');
+  const end = Date.now() + ms;
+  for (let i = 0; i < 2 && end - Date.now() > 3000; i++) {
+    const r = await ask(by, { system, user: `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`, json, ms: end - Date.now() });
+    if (!check || check(r.text)) return r;
+  }
+  throw new Error(by + ': 답이 양식에 안 맞아요');
+}
+
 export default async function handler(req, res) {
   if (req.method === 'GET' && (req.query?.check !== undefined || /[?&]check\b/.test(req.url || ''))) {
     if (/check=art/.test(req.url || '')) {
@@ -503,31 +506,46 @@ export default async function handler(req, res) {
       const r = await call(m, 'Reply with OK', 'ping', false, false, 20000);
       out.push({ model: m, status: r.status || 200, ms: Date.now() - t0, note: r.ok ? 'OK' : (await r.text()).slice(0, 120) });
     }
-    return res.json({ key: !!process.env.GEMINI_API_KEY, openai: !!process.env.OPENAI_API_KEY, pollinations: !!process.env.POLLINATIONS_KEY, found: (found || []).slice(0, 12), image: imageModels, test: out });
+    return res.json({ key: !!process.env.GEMINI_API_KEY, openai: !!process.env.OPENAI_API_KEY, pollinations: !!process.env.POLLINATIONS_KEY, found: (found || []).slice(0, 12), image: imageModels, test: out, team: await ping() });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST만 돼요' });
   try {
     if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY가 설정되지 않았어요');
-    const { task, idea, profile, plan, code, problems, lang } = req.body || {};
+    const { task, idea, profile, plan, code, problems, lang, by, ms } = req.body || {};
     if (task === 'plan') {
       const t = await gemini(PLAN_SYS, `아이디어: ${idea}\n플레이어 조작 프로필: ${(profile || []).join(', ')}`, true, lang, isJson);
-      return res.json({ plan: parseJson(t) });
+      return res.json({ plan: parseJson(t), team: team() });
     }
     if (task === 'build') {
-      const t = await gemini(plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, false, lang, isHtml);
-      return res.json({ code: clean(t) });
+      const { text: t, model } = await think(by, plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS, `기획서:\n${JSON.stringify(plan, null, 2)}`, { lang, check: isHtml, ms });
+      return res.json({ code: clean(t), model });
     }
     if (task === 'judge') {
-      const shots = Array.isArray(req.body.shots) ? req.body.shots : [];
-      const t = await gemini(JUDGE_SYS, `사용자의 원래 아이디어: ${req.body.idea || '(없음)'}\n\n기획서:\n${JSON.stringify(plan)}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 캡처: ${shots.length}장 첨부 (AI 테스터가 플레이 중에 찍은 실제 화면, 위쪽 점수판과 아래 버튼은 캡처에 안 보일 수 있음)\n\n코드:\n${code}`, true, lang, isJson, shots);
-      return res.json(parseJson(t));
+      const shots = (Array.isArray(req.body.shots) ? req.body.shots : []).filter(x => typeof x === 'string' && x.startsWith('data:image/')).slice(0, 3);
+      const user = `사용자의 원래 아이디어: ${req.body.idea || '(없음)'}\n\n주문서:\n${JSON.stringify(plan)}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 사진 ${shots.length}장 첨부\n\n코드:\n${code}`;
+      const limit = Math.min(Number(ms) || 60000, 120000);
+      const done = await Promise.allSettled(team().judges.map(async name => {
+        if (name === 'gemini') { const o = { ms: limit, avoid: req.body.avoid }; const t = await gemini(JUDGE_SYS, user, true, lang, isJson, shots, o); return readScore(parseJson(t), o.used); }
+        const r = await ask(name, { system: JUDGE_SYS, user: `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`, images: shots, json: true, ms: limit });
+        return readScore(parseJson(r.text), r.model);
+      }));
+      const ok = done.filter(d => d.status === 'fulfilled').map(d => d.value);
+      if (!ok.length) throw done[0].reason;
+      const m = mergeScores(ok);
+      return res.json({ ...m, score: Math.round(m.total / 4), logic: m.bug, judges: ok, absent: done.filter(d => d.status === 'rejected').map(d => String(d.reason?.message || d.reason).slice(0, 160)) });
+    }
+    if (task === 'check') {
+      // Groq 무료 한도는 1분에 8천 토큰이라 긴 코드는 앞뒤만 보낸다
+      const src = by === 'groq' && code.length > 13000 ? code.slice(0, 6500) + '\n/* (중간 생략) */\n' + code.slice(-6500) : code;
+      const t = await think(by, CHECK_SYS, `코드:\n${src}`, { json: true, lang, check: isJson, ms });
+      return res.json({ by: t.model, problems: (parseJson(t.text).problems || []).map(String).slice(0, 4) });
     }
     if (task === 'fix') {
-      const t = await gemini(FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, false, lang, x => hasPatch(x) || isHtml(x));
+      const { text: t, model } = await think(by, FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, { lang, check: x => hasPatch(x) || isHtml(x), ms });
       const p = applyPatch(code, t);
-      if (p.done) return res.json({ code: p.code, changed: p.done, missed: p.missed });
+      if (p.done) return res.json({ code: p.code, changed: p.done, missed: p.missed, model });
       if (hasPatch(t) || !/<html|<!doctype/i.test(t)) throw new Error('고칠 곳을 찾지 못했어요');
-      return res.json({ code: clean(t) });
+      return res.json({ code: clean(t), model });
     }
     if (task === 'cover') {
       const t = await gemini(COVER_SYS, `게임 정보:\n${JSON.stringify(plan)}`, false, lang);
