@@ -42,7 +42,7 @@ export async function makeGame({ plan, idea, team, api, test, say = () => {}, sp
       if (used() >= until) break;
       await Promise.race([bell, sleep(until - used())]);
     }
-    if (!made.length) throw failed[0] || new Error('시간 안에 만들지 못했어요');
+    if (!made.length) throw failed.find(e => !/^(openrouter|groq|grok)\b/.test(e.message)) || failed[0] || new Error('시간 안에 만들지 못했어요');
     return made.slice();
   }
 

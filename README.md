@@ -35,8 +35,7 @@ vercel dev
 | 환경 변수 | 하는 일 |
 | --- | --- |
 | `GEMINI_API_KEY` | 필수. 주문서, 개발, 평가 |
-| `MISTRAL_API_KEY` | 두 번째 개발 AI |
-| `OPENROUTER_API_KEY` | 두 번째 평가 AI (무료 모델만). Mistral이 없으면 개발도 맡는다 |
+| `OPENROUTER_API_KEY` | 두 번째 개발 AI이자 두 번째 평가 AI (무료 모델만). Gemini가 막히면 대신한다 |
 | `XAI_API_KEY` | 있으면 OpenRouter 대신 Grok이 평가 |
 | `GROQ_API_KEY` | 빠른 코드 검사 |
 | `POLLINATIONS_KEY` | 표지 그림 |

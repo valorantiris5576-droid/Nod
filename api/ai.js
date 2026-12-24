@@ -1,14 +1,14 @@
 import { PATCH_RULE, applyPatch, hasPatch } from './_patch.js';
-import { team, ask, ping } from './_team.js';
+import { team, ask, ping, has } from './_team.js';
 import { JUDGE_SYS, readScore, mergeScores } from './_judge.js';
 import { ORDER_FORM, HOUSE_RULES, gaps, fill } from './_order.js';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
-const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
-let good = null;
+const PREFER = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 let imageModels = [];
 let goodImg = null;
 let artBy = '';
+// 막힌 모델: { 모델: { until: 언제까지 쉬는지, why: 'day' | 'busy' | 'gone' } }
 const bad = {};
 let found = null;
 const LANG = { ko: '한국어', en: 'English', es: 'Español', ja: '日本語' };
@@ -314,21 +314,41 @@ async function discover() {
   return found;
 }
 
-async function models() {
+// 무료 사용량은 모델마다 따로 센다. 좋은 flash는 하루에 조금만 쓸 수 있어서 기획과 코드에 아껴 쓰고,
+// 번역이나 제목 같은 가벼운 일(light)은 하루에 많이 쓸 수 있는 flash-lite가 먼저 한다.
+async function models(light) {
   const d = await discover();
-  const list = [process.env.GEMINI_MODEL, good, ...(d.length ? d : PREFER), ...PREFER].filter(Boolean);
-  const all = [...new Set(list)];
-  const ok = all.filter(m => !(bad[m] > Date.now()));
-  return (ok.length ? ok : all).slice(0, 10);
+  const all = [...new Set([...(d.length ? d : PREFER), ...PREFER])].filter(m => !/pro/.test(m));
+  const lite = all.filter(m => /lite/.test(m)), strong = all.filter(m => !/lite/.test(m));
+  const list = [...new Set([process.env.GEMINI_MODEL, ...(light ? [...lite, ...strong] : [...strong, ...lite])].filter(Boolean))];
+  const ok = list.filter(m => !(bad[m]?.until > Date.now()));
+  return (ok.length ? ok : list).slice(0, 8);
 }
 
-async function call(model, system, user, json, think, ms, imgs) {
+// 구글의 하루 사용량은 미국 서부 시간 자정에 다시 채워진다
+function resetAt() {
+  const [h, m] = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+  return Date.now() + (1440 - h * 60 - m) * 60000;
+}
+function dayMsg(lang) {
+  const at = z => new Intl.DateTimeFormat(lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : lang === 'es' ? 'es-ES' : 'en-US', { timeZone: z, hour: 'numeric' }).format(resetAt() + 60000);
+  return { ko: `오늘 쓸 수 있는 무료 AI 사용량을 다 썼어요. 한국 시간 ${at('Asia/Seoul')}쯤 다시 채워져요`, en: `Today's free AI quota is used up. It resets around ${at('UTC')} UTC`, es: `Se agotó la cuota gratuita de IA de hoy. Se renueva sobre las ${at('UTC')} UTC`, ja: `今日の無料AI利用枠を使い切りました。日本時間${at('Asia/Tokyo')}ごろに回復します` }[lang] || dayMsg('ko');
+}
+// 왜 막혔는지 읽고, 그 모델을 얼마나 쉬게 할지 정한다
+function block(model, status, body) {
+  const day = status === 429 && /PerDay|limit: 0\b/.test(body), gone = status === 404 || status === 403;
+  bad[model] = { why: day ? 'day' : gone ? 'gone' : 'busy', until: day ? resetAt() : Date.now() + (gone ? 24 * 3600000 : 60000) };
+  return day ? '하루 사용량 끝' : status === 429 ? '1분 사용량 끝' : gone ? '못 쓰는 모델' : status === 408 ? '시간 초과' : status === 503 ? '구글 서버 붐빔' : '오류';
+}
+
+async function call(model, system, user, json, think, ms, imgs, stop) {
   const cfg = json ? { responseMimeType: 'application/json' } : { maxOutputTokens: 60000 };
   if (think) cfg.thinkingConfig = { thinkingLevel: 'low' };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
+  stop?.addEventListener('abort', () => ctrl.abort());
   try {
-    return await fetch(`${BASE}/models/${model}:generateContent`, {
+    const r = await fetch(`${BASE}/models/${model}:generateContent`, {
       method: 'POST',
       signal: ctrl.signal,
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
@@ -338,6 +358,9 @@ async function call(model, system, user, json, think, ms, imgs) {
         generationConfig: cfg
       })
     });
+    // 본문까지 여기서 읽어야 시간 제한이 끝까지 지켜진다
+    const body = await r.text();
+    return { ok: r.ok, status: r.status, text: async () => body, json: async () => JSON.parse(body) };
   } catch (e) {
     return { ok: false, status: e.name === 'AbortError' ? 408 : 599, text: async () => String(e.message || e) };
   } finally {
@@ -345,35 +368,66 @@ async function call(model, system, user, json, think, ms, imgs) {
   }
 }
 
+// 한 모델이 막히면 바로 다음 모델로 넘어가고, 대답이 늦으면 다음 모델도 같이 시작해서 먼저 끝난 답을 쓴다.
+// opt: ms 전체 시간, light 가벼운 일, avoid 피할 모델, only 제미나이만, used 답한 모델, tries 막힌 기록
 async function gemini(system, user, json, lang, check, images, opt = {}) {
-  const imgs = (images || []).filter(s => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 3).map(s => ({ inlineData: { mimeType: s.slice(5, s.indexOf(';')), data: s.slice(s.indexOf(',') + 1) } }));
+  const pics = (images || []).filter(s => typeof s === 'string' && s.startsWith('data:image/')).slice(0, 3);
+  const imgs = pics.map(s => ({ inlineData: { mimeType: s.slice(5, s.indexOf(';')), data: s.slice(s.indexOf(',') + 1) } }));
   user = `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`;
-  const end = Date.now() + Math.min(270000, opt.ms || 270000);
-  let last = '';
-  let list = await models();
+  const ms = Math.min(270000, opt.ms || 270000), end = Date.now() + ms;
+  // 늦는 모델을 얼마나 혼자 기다릴지. 코드는 원래 오래 걸린다
+  const late = json || opt.light ? Math.min(14000, ms / 3) : Math.min(45000, ms / 2);
+  const stop = new AbortController(), tries = opt.tries = [];
+  let list = await models(opt.light);
   // 심사는 만든 모델 말고 다른 모델이 먼저 한다
   if (opt.avoid) list = [...list.filter(m => m !== opt.avoid), ...list.filter(m => m === opt.avoid)];
-  for (const model of list) {
-    for (let i = 0; i < 2; i++) {
-      const left = end - Date.now();
-      if (left < Math.min(8000, (opt.ms || 270000) / 3)) throw new Error(BUSY[lang] || BUSY.ko);
-      let r = await call(model, system, user, json, true, left, imgs);
-      if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now(), imgs);
-      if (r.ok) {
-        const d = await r.json();
-        const text = (d.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-        if (text && (!check || check(text))) { if (!opt.avoid) good = model; opt.used = model; return text; }
-        last = text ? 'bad output' : 'empty output';
-        continue;
-      }
-      last = `Gemini ${r.status} (${model}): ${(await r.text()).slice(0, 200)}`;
-      if (good === model) good = null;
-      if (r.status === 429 || r.status === 404) { bad[model] = Date.now() + 10 * 60000; break; }
-      if ([500, 503, 408].includes(r.status)) { await wait(i ? 3000 : 1000); continue; }
-      break;
+  if (!opt.only && has('openrouter')) list.splice(opt.light ? list.length : 2, 0, 'openrouter');
+
+  async function attempt(model) {
+    const left = end - Date.now();
+    if (model === 'openrouter') {
+      const r = await ask('openrouter', { system, user, images: pics, json, ms: left, stop: stop.signal });
+      if (check && !check(r.text)) throw new Error('답이 양식에 안 맞음');
+      return { text: r.text, model: r.model };
     }
+    let r = await call(model, system, user, json, true, left, imgs, stop.signal);
+    if (r.status === 400) r = await call(model, system, user, json, false, end - Date.now(), imgs, stop.signal);
+    if (stop.signal.aborted) throw new Error('다른 모델이 먼저 끝냄');
+    if (!r.ok) throw new Error(`${r.status} ${block(model, r.status, await r.text())}`);
+    const text = ((await r.json()).candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+    if (!text || (check && !check(text))) throw new Error(text ? '답이 양식에 안 맞음' : '빈 답');
+    return { text, model };
   }
-  throw new Error(/ 5\d\d| 429| 408/.test(last) ? BUSY[lang] || BUSY.ko : last);
+
+  const running = new Set();
+  let next = 0, again = true, newest;
+  const start = () => {
+    const model = newest = list[next++];
+    const p = attempt(model).then(v => ({ v }), e => { tries.push(`${model}: ${String(e.message || e).slice(0, 90)}`); return {}; }).finally(() => running.delete(p));
+    running.add(p);
+  };
+  try {
+    while (end - Date.now() > 2000) {
+      if (!running.size && next >= list.length) {
+        // 다 막혔으면 2초 쉬고, 잠깐 붐볐던 모델만 한 번 더 해 본다
+        list = list.filter(m => m !== 'openrouter' && !['day', 'gone'].includes(bad[m]?.why)).slice(0, 3);
+        if (!again || !list.length || end - Date.now() < 8000) break;
+        again = false; next = 0;
+        await wait(2000);
+      }
+      if (next < list.length && running.size < 3) start();
+      const limit = Math.min(next < list.length && running.size < 3 ? late : Infinity, end - Date.now());
+      let timer;
+      const got = await Promise.race([...running, new Promise(r => { timer = setTimeout(r, limit); })]);
+      clearTimeout(timer);
+      // 대답이 늦는 모델은 1분 동안 뒤로 미룬다
+      if (!got && next < list.length && newest !== 'openrouter') { if (!(bad[newest]?.until > Date.now())) bad[newest] = { why: 'busy', until: Date.now() + 60000 }; }
+      if (got?.v) { opt.used = got.v.model; return got.v.text; }
+    }
+  } finally { stop.abort(); }
+  const known = Object.entries(bad).filter(([m, b]) => b.why !== 'gone' && b.until > Date.now());
+  if (known.length && known.every(([, b]) => b.why === 'day')) throw new Error(dayMsg(lang));
+  throw new Error(BUSY[lang] || BUSY.ko);
 }
 
 const SCENE_SYS = `You are the art director of a top mobile game studio. Read the game info and write ONE English paragraph (60-90 words) describing the single best key art scene for its store thumbnail, like a movie poster.
@@ -394,7 +448,7 @@ async function art(plan) {
   const style = ART_STYLE[plan?.engine] || ART_STYLE.ui;
   let scene = String(plan?.scene || '').trim();
   if (scene.length < 40) {
-    try { scene = (await gemini(SCENE_SYS, JSON.stringify({ title: plan?.title, oneLine: plan?.oneLine, hook: plan?.hook, loop: plan?.loop, goal: plan?.goal, climax: plan?.climax, idea: plan?.idea }), false, 'en')).trim().replace(/^["']|["']$/g, ''); } catch { scene = ''; }
+    try { scene = (await gemini(SCENE_SYS, JSON.stringify({ title: plan?.title, oneLine: plan?.oneLine, hook: plan?.hook, loop: plan?.loop, goal: plan?.goal, climax: plan?.climax, idea: plan?.idea }), false, 'en', null, null, { light: true, ms: 40000 })).trim().replace(/^["']|["']$/g, ''); } catch { scene = ''; }
   }
   if (scene.length < 40) scene = `A dramatic moment from the game "${String(plan?.title || '').slice(0, 30)}": ${plan?.oneLine || ''} ${plan?.hook || ''}`;
   const prompt = [
@@ -480,9 +534,9 @@ function parseJson(t) {
 }
 
 // 이름으로 AI를 골라 부른다. 답이 양식에 안 맞으면 한 번만 다시 묻는다.
-async function think(by, system, user, { json, lang, check, ms }) {
+async function think(by, system, user, { json, lang, check, ms, only }) {
   ms = Math.min(Number(ms) || 270000, 270000);
-  if (!by || by === 'gemini') { const o = { ms }; return { text: await gemini(system, user, json, lang, check, null, o), model: o.used }; }
+  if (!by || by === 'gemini') { const o = { ms, only: !!only && team().coders.length > 1 }; return { text: await gemini(system, user, json, lang, check, null, o), model: o.used }; }
   if (!team().coders.includes(by) && by !== team().checker) throw new Error('모르는 AI예요');
   const end = Date.now() + ms;
   for (let i = 0; i < 2 && end - Date.now() > 3000; i++) {
@@ -496,16 +550,21 @@ async function think(by, system, user, { json, lang, check, ms }) {
 const RED = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsEty/UMZxgi+hcEKLNO+FgEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQGBywLPLIEA68ZURwAAAABJRU5ErkJggg==';
 
 async function teamPage() {
+  const geminiCheck = async o => {
+    try { await gemini('Reply with OK', 'ping', false, 'ko', null, null, o); }
+    catch (e) { throw new Error(`${e.message} (${(o.tries || []).join(' / ')})`); }
+    return o.used + (o.tries.length ? ` (넘어간 것: ${o.tries.join(' / ')})` : '');
+  };
   const jobs = [
-    ['Gemini', '기획, 코드, 채점', 'GEMINI_API_KEY', async () => { const o = { ms: 25000 }; await gemini('Reply with OK', 'ping', false, 'en', null, null, o); return o.used; }],
-    ['Mistral', '코드 짜기', 'MISTRAL_API_KEY', async () => (await ask('mistral', { system: 'Reply with OK', user: 'ping', ms: 25000 })).model],
-    ['OpenRouter', '화면 사진 보고 채점', 'OPENROUTER_API_KEY', async () => (await ask('openrouter', { system: 'Answer in one word', user: 'What color is this picture?', images: [RED], ms: 40000 })).model]
+    ['Gemini', '기획, 코드, 채점', 'GEMINI_API_KEY', () => geminiCheck({ ms: 25000, only: true })],
+    ['OpenRouter', '화면 사진 보고 채점', 'OPENROUTER_API_KEY', async () => (await ask('openrouter', { system: 'Answer in one word', user: 'What color is this picture?', images: [RED], ms: 40000 })).model],
+    ['OpenRouter', '코드 짜기', 'OPENROUTER_API_KEY', async () => (await ask('openrouter', { system: 'Reply with OK', user: 'ping', ms: 40000 })).model]
   ];
   const safe = x => String(x || '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   const rows = await Promise.all(jobs.map(async ([name, job, key, run]) => {
     if (!process.env[key]) return `<li><b>✕ ${name}</b> 키가 없어요<br><small>${job}</small></li>`;
     try { return `<li><b>○ ${name}</b> 대답했어요<br><small>${job} · ${safe(await run())}</small></li>`; }
-    catch (e) { return `<li><b>✕ ${name}</b> 대답을 못 했어요<br><small>${job} · ${safe(String(e.message || e).slice(0, 160))}</small></li>`; }
+    catch (e) { return `<li><b>✕ ${name}</b> 대답을 못 했어요<br><small>${job} · ${safe(String(e.message || e).slice(0, 900))}</small></li>`; }
   }));
   return `<!doctype html><meta name="viewport" content="width=device-width"><title>Nod AI 확인</title><body style="background:#111;color:#eee;font:18px/1.6 sans-serif;padding:20px"><h1 style="font-size:22px">Nod AI 확인</h1><ul style="list-style:none;padding:0">${rows.join('')}</ul></body>`;
 }
@@ -548,7 +607,7 @@ export default async function handler(req, res) {
       return res.json({ plan: fill(order), team: team() });
     }
     if (task === 'build') {
-      const { text: t, model } = await think(by, (plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS) + HOUSE_RULES, `주문서:\n${JSON.stringify(plan, null, 2)}`, { lang, check: isHtml, ms });
+      const { text: t, model } = await think(by, (plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS) + HOUSE_RULES, `주문서:\n${JSON.stringify(plan, null, 2)}`, { lang, check: isHtml, ms, only: true });
       return res.json({ code: clean(t), model });
     }
     if (task === 'judge') {
@@ -556,7 +615,7 @@ export default async function handler(req, res) {
       const user = `사용자의 원래 아이디어: ${req.body.idea || '(없음)'}\n\n주문서:\n${JSON.stringify(plan)}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 사진 ${shots.length}장 첨부\n\n코드:\n${code}`;
       const limit = Math.min(Number(ms) || 60000, 120000);
       const done = await Promise.allSettled(team().judges.map(async name => {
-        if (name === 'gemini') { const o = { ms: limit, avoid: req.body.avoid }; const t = await gemini(JUDGE_SYS, user, true, lang, isJson, shots, o); return readScore(parseJson(t), o.used); }
+        if (name === 'gemini') { const o = { ms: limit, avoid: req.body.avoid, only: true, light: true }; const t = await gemini(JUDGE_SYS, user, true, lang, isJson, shots, o); return readScore(parseJson(t), o.used); }
         const r = await ask(name, { system: JUDGE_SYS, user: `출력 언어: ${LANG[lang] || LANG.ko}\n\n${user}`, images: shots, json: true, ms: limit });
         return readScore(parseJson(r.text), r.model);
       }));
@@ -585,15 +644,15 @@ export default async function handler(req, res) {
       return res.json({ svg });
     }
     if (task === 'translate') {
-      const t = await gemini(TRANSLATE_SYS, code, false, lang, isHtml);
+      const t = await gemini(TRANSLATE_SYS, code, false, lang, isHtml, null, { light: true });
       return res.json({ code: clean(t) });
     }
     if (task === 'titles') {
-      const t = await gemini(TITLES_SYS, JSON.stringify(req.body.items || []), true, lang, isJson);
+      const t = await gemini(TITLES_SYS, JSON.stringify(req.body.items || []), true, lang, isJson, null, { light: true });
       return res.json(parseJson(t));
     }
     if (task === 'remix') {
-      const t = await gemini(REMIX_SYS, `게임 종류: ${req.body.template}\n지금 설정:\n${JSON.stringify(req.body.cfg || {})}\n\n요청: ${idea}`, true, lang, isJson);
+      const t = await gemini(REMIX_SYS, `게임 종류: ${req.body.template}\n지금 설정:\n${JSON.stringify(req.body.cfg || {})}\n\n요청: ${idea}`, true, lang, isJson, null, { light: true });
       return res.json({ cfg: parseJson(t) });
     }
     if (task === 'art') {
@@ -601,7 +660,7 @@ export default async function handler(req, res) {
       return res.json({ img, by: artBy });
     }
     if (task === 'explain') {
-      const t = await gemini(EXPLAIN_SYS, code, false, lang);
+      const t = await gemini(EXPLAIN_SYS, code, false, lang, null, null, { light: true });
       return res.json({ text: t.trim() });
     }
     return res.status(400).json({ error: '알 수 없는 작업이에요' });
