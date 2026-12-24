@@ -63,7 +63,7 @@ p { margin: 0; }
 
 .sec { font-family: var(--head); font-weight: var(--head-w); font-size: 23px; line-height: 1.2; margin: 32px 0 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .sec span + span { font-family: "Pretendard Variable", Pretendard, sans-serif; font-size: 14px; color: var(--ink-2); font-weight: 500; }
-.row { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+.row { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
 .mini { flex: 0 0 128px; text-align: left; border-radius: 10px; }
 .mini .art .i { width: 36px; height: 36px; }
 .mini .t { font-size: 15px; margin-top: 8px; }
@@ -131,7 +131,7 @@ p { margin: 0; }
 
 .ov { position: fixed; inset: 0; background: #fff; z-index: 20; display: flex; flex-direction: column; }
 .pbar { display: flex; align-items: center; gap: 6px; padding: 8px; background: #fff; border-bottom: 2px solid var(--ink); }
-.ptitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptitle { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 16px; line-height: 1.2; }
 .pbar .ib { width: 42px; height: 42px; }
 .ib.remix { background: var(--yel); }
 .ib.vo.on { background: var(--green); color: #fff; }
@@ -151,6 +151,8 @@ p { margin: 0; }
 
 #loader { align-items: center; justify-content: center; background: var(--yel); }
 #loader .ld { width: min(380px, 88%); }
+#ldArt { width: 150px; margin-left: -14px; }
+#ldArt .mouth { transform-box: fill-box; transform-origin: center; animation: talk 1s infinite; }
 #loader .big { font-size: 40px; }
 #loader .d { color: var(--ink); font-size: 16px; }
 .steps { list-style: none; padding: 0; margin: 24px 0; }
@@ -278,7 +280,7 @@ p { margin: 0; }
   .sheet { border-radius: 16px; margin-bottom: 5vh; max-width: 560px; }
   .cam { width: 130px; right: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } .steps li.on .n, .orb .mouth { animation: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } .steps li.on .n, .orb .mouth, #ldArt .mouth { animation: none; } }
 .tr-bar { height: 10px; margin-top: 18px; background: var(--soft); overflow: hidden; }
 .tr-bar i { display: block; width: 40%; height: 100%; background: var(--red); animation: trBar 1.4s linear infinite alternate; }
 @keyframes trBar { to { transform: translateX(150%); } }

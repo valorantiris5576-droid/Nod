@@ -70,4 +70,4 @@ export const facesSVG = (cls = '') => `<svg class="${cls}" viewBox="0 0 440 190"
   <g transform="translate(220 84)">${shirt(W)}${head('#a9683f', curl, eyes(0), `<ellipse class="mouth" cy="24" rx="14" ry="15" fill="${K}"/><path d="M-9 31a14 15 0 0 0 18 0c-4-7-14-7-18 0z" fill="#e88fa8"/>`)}</g>
   <g transform="translate(356 76)">${shirt(G)}<g transform="rotate(17 0 60)">${head('#e3a97c', cap, eyes(6, 4), `<path d="M-3 24q11 10 21 1" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/>`)}</g></g>
 </svg>`;
-export const faceSVG = () => `<svg viewBox="0 0 120 120" aria-hidden="true"><g transform="translate(60 62)">${head('#a9683f', curl, eyes(0), `<ellipse class="mouth" cy="24" rx="14" ry="15" fill="${K}"/>`)}</g></svg>`;
+export const faceSVG = () => `<svg viewBox="0 -8 120 128" aria-hidden="true"><g transform="translate(60 62)">${head('#a9683f', curl, eyes(0), `<ellipse class="mouth" cy="24" rx="14" ry="15" fill="${K}"/>`)}</g></svg>`;

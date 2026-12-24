@@ -127,17 +127,16 @@ function renderHome() {
 
 function renderFind() {
   const all = allGames();
-  const played = !isGuest() && all.some(g => g.plays > 0);
-  const mine = profile.head || profile.mouth || profile.blink ? 'head' : 'touch';
-  const fit = all.filter(g => (g.tags || []).includes(mine)).sort((a, b) => a.plays - b.plays);
-  const mini = g => `<button class="mini" data-play="${g.id}">${cardArt(g)}<p class="t">${esc(g.title)}</p></button>`;
-  $('#fitRow').innerHTML = isGuest() ? `<div class="empty"><p class="t">${t('fitGuestT')}</p><p class="d">${t('fitGuestD')}</p><button class="b bo" id="login3">${t('loginBtn')}</button></div>`
-    : played ? fit.slice(0, 6).map(mini).join('')
-    : `<div class="empty"><p class="t">${t('fitEmptyT')}</p><p class="d">${t('fitEmptyD')}</p><button class="b bo" data-t="home">${t('fitEmptyB')}</button></div>`;
+  const shelf = list => list.slice(0, 8).map(g => `<button class="mini" data-play="${g.id}">${cardArt(g)}<p class="t">${esc(g.title)}</p></button>`).join('');
+  const by = tag => all.filter(g => g.feat && g.tags.includes(tag));
+  const made = all.filter(g => !g.feat);
+  $('#headRow').innerHTML = shelf(by('head').filter(g => !g.tags.includes('voice')));
+  $('#voiceRow').innerHTML = shelf(by('voice'));
+  $('#newRow').innerHTML = shelf(made);
+  $('#newBox').style.display = made.length ? '' : 'none';
   $('#frT').textContent = isGuest() ? t('guestT') : t('friendsNoneT');
   $('#frD').textContent = isGuest() ? t('guestD') : t('friendsNoneD');
   $('#login2').style.display = isGuest() ? '' : 'none';
-  $('#likeRow').innerHTML = `<div class="empty"><p class="t">${t('likeEmptyT')}</p><p class="d">${t('likeEmptyD')}</p></div>`;
 }
 
 function renderMake() {
@@ -171,7 +170,7 @@ const LCODE = { ko: '한', en: 'EN', es: 'ES', ja: '日' };
 function renderLang() {
   $('#langbar').innerHTML = ['ko', 'en', 'es', 'ja'].map(k => `<button class="lb ${k === lang ? 'on' : ''}" data-langpick="${k}" aria-label="${LANGS.find(l => l[0] === k)[1]}">${LCODE[k]}</button>`).join('');
 }
-for (const [id, art] of [['#heroArt', facesSVG('hero-art')], ['#authArt', facesSVG()], ['#listenFace', faceSVG()], ['#logoFace', faceSVG()]]) $(id).innerHTML = art;
+for (const [id, art] of [['#heroArt', facesSVG('hero-art')], ['#authArt', facesSVG()], ['#listenFace', faceSVG()], ['#logoFace', faceSVG()], ['#ldArt', faceSVG()]]) $(id).innerHTML = art;
 function renderAll() { applyLang(); renderLang(); renderHome(); renderFind(); renderMake(); renderMe(); }
 
 function go(tab) {
