@@ -7,7 +7,7 @@ const sleep = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
 
 // 큰 값이 좋은 버전. 오류 없는 게임이 항상 먼저고, 그다음이 평가 점수다.
 export function rank(v) {
-  return (v.errors.length ? 0 : 100) - v.errors.length + (v.judge ? v.judge.total - (v.judge.bug ? 5 : 0) : 0);
+  return (v.errors.length ? 0 : 100) - v.errors.length + (v.judge ? v.judge.total - (v.judge.bug ? 5 : 0) - (v.judge.asked === false ? 20 : 0) : 0);
 }
 const passed = v => !v.errors.length && !!v.judge?.pass;
 
