@@ -1,3 +1,5 @@
+import { PATCH_RULE, applyPatch, hasPatch } from './_patch.js';
+
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const PREFER = ['gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 let good = null;
@@ -281,7 +283,8 @@ const JUDGE_SYS = `너는 엄격한 모바일 게임 심사관이야. 기획서�
 {"score":0,"logic":false,"visual":false,"fun":false,"problems":["고칠 점을 구체적으로"]}
 화면 캡처가 오면 진짜 눈으로 보듯 판단한다: 검거나 빈 화면, 화면 밖으로 나간 물건, 너무 작거나 안 보이는 주인공, 글자 겹침, 허전한 배경, 낮은 대비, 촌스러운 색 조합, 맨 도형으로 대충 그린 물건. 하나라도 있으면 visual을 true로 하고 problems에 '화면 어디가 어떻게 이상하고 어떻게 고칠지' 구체적으로 쓴다.`;
 
-const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친 완전한 HTML 파일 하나만 출력한다. 설명, 마크다운, 코드 블록 표시는 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.`;
+const FIX_SYS = `너는 HTML5 게임 버그 수정 전문가야. 받은 게임 코드에서 문제 목록을 모두 고친다. 설명, 마크다운은 쓰지 않는다. 고칠 때 기존 기능, 디자인, 화면 글의 언어는 유지한다. 화면에는 2D 키트 window.K와 3D 키트 window.K3가 있다. 원래 코드가 쓰던 키트를 그대로 쓰고, import, 외부 스크립트, Phaser는 쓰지 않는다. K3를 쓰는 코드는 K3.ready.then 안에 있어야 한다.
+${PATCH_RULE}`;
 
 const TRANSLATE_SYS = `너는 게임 현지화 전문가야. 받은 HTML 게임 코드에서 플레이어 눈에 보이는 글(제목, 버튼 이름, 안내, 대사, 자막, 결과 화면, 뉴스, 아이템 이름, 숫자 단위 글자)만 '출력 언어'로 자연스럽게 번역한 완전한 HTML 파일 하나만 출력한다.
 - 코드 로직, 변수 이름, 함수 이름, 키 이름(ArrowLeft, Space 등), CSS, 숫자 값, 구조는 절대 바꾸지 않는다.
@@ -520,7 +523,10 @@ export default async function handler(req, res) {
       return res.json(parseJson(t));
     }
     if (task === 'fix') {
-      const t = await gemini(FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, false, lang, isHtml);
+      const t = await gemini(FIX_SYS, `문제 목록:\n- ${(problems || []).join('\n- ')}\n\n코드:\n${code}`, false, lang, x => hasPatch(x) || isHtml(x));
+      const p = applyPatch(code, t);
+      if (p.done) return res.json({ code: p.code, changed: p.done, missed: p.missed });
+      if (hasPatch(t) || !/<html|<!doctype/i.test(t)) throw new Error('고칠 곳을 찾지 못했어요');
       return res.json({ code: clean(t) });
     }
     if (task === 'cover') {
