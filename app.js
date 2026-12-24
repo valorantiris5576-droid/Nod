@@ -21,7 +21,7 @@ const FEAT = [
   { id: 'f-stock', tpl: 'stock', genre: 'sim', pal: 1, tags: ['head', 'touch', 'voice'], engine: 'ui',
     t: { ko: ['반지하 탈출 투자', '100만 원으로 30일 안에 한강 뷰까지'], en: ['Basement to Penthouse', 'Turn 1 million won into a river-view home in 30 days'], es: ['Del sótano al ático', 'Convierte 1 millón de wones en una casa con vista al río'], ja: ['半地下から一発逆転', '100万ウォンで30日以内に漢江ビューへ'] },
     scene: 'A young Korean man in a hoodie sits in a tiny dim semi-basement room at night, laptop glowing with green rising stock charts reflected in his wide hopeful eyes, through the small high window you can see the glittering Han River skyline and luxury apartments far away, instant noodles and receipts on the desk, cinematic teal and gold lighting' },
-  { id: 'f-idol', tpl: 'idol', genre: 'grow', pal: 4, tags: ['head', 'touch', 'voice'], engine: 'ui',
+  { id: 'f-idol', off: true, tpl: 'idol', genre: 'grow', pal: 4, tags: ['head', 'touch', 'voice'], engine: 'ui',
     t: { ko: ['D-100 데뷔 프로젝트', '연습생 4명을 100일 만에 데뷔 무대로'], en: ['D-100 Debut Project', 'Train 4 trainees to their debut stage in 100 days'], es: ['Proyecto Debut D-100', 'Entrena a 4 aprendices para su debut en 100 días'], ja: ['D-100 デビュープロジェクト', '練習生4人を100日でデビューへ'] },
     scene: 'Four stylish K-pop trainees in matching streetwear practice a powerful dance move in a mirrored practice room late at night, sweat glistening, one of them looking at the mirror with fierce determination, a big D-100 countdown poster blurred on the wall, pink and violet stage lights spilling in' },
   { id: 'f-tteok', tpl: 'tteok', genre: 'sim', pal: 2, tags: ['head', 'touch', 'voice'], engine: 'ui',
@@ -42,7 +42,7 @@ const FEAT = [
   { id: 'f-snow', tpl: 'run3d', genre: 'race', pal: 5, tags: ['head', 'touch'], engine: '3d', cfg: { hero: 'soldier', sky: 'day', ground: 'snow', color: '#3aa0ff', wall: '#2b6cb0', speed: 1.1 },
     t: { ko: ['설산 탈출', '눈보라 치는 설산에서 끝까지 살아남기'], en: ['Snow Peak Escape', 'Survive the blizzard on the snowy mountain'], es: ['Escape de la Montaña', 'Sobrevive a la ventisca en la montaña nevada'], ja: ['雪山脱出', '吹雪の雪山を最後まで生き延びろ'] },
     scene: 'A mountain rescuer in a bright winter jacket running through deep snow down a steep slope as an avalanche roars behind, pine trees, flying snow, cold blue light with a warm sunbeam breaking through clouds' }
-];
+].filter(f => !f.off);
 const GENRES = ['all', 'grow', 'puzzle', 'race', 'sim'];
 
 const DEFAULT_PROFILE = { name: '', head: true, mouth: true, blink: false, mirror: false, flipV: false, sens: 1, speed: 1, reduceMotion: false };
