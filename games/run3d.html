@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body><script>
+const CFG = window.GAME_CONFIG || {};
+const EN = { left: 'Left', right: 'Right', jump: 'Jump', goal: 'Reach the finish', life: 'Lives', coin: 'Coins', faster: 'Faster now', last: 'Almost there', side: 'Change lane', over: 'Jump over it' };
+const W = { ko: { left: '왼쪽', right: '오른쪽', jump: '점프', goal: '결승선까지 달리기', life: '목숨', coin: '코인', faster: '길이 가팔라져요', last: '거의 다 왔어요', side: '옆 길로 옮기기', over: '뛰어넘기' }, en: EN,
+  es: { left: 'Izquierda', right: 'Derecha', jump: 'Saltar', goal: 'Llega a la meta', life: 'Vidas', coin: 'Monedas', faster: 'Más rápido', last: 'Ya casi', side: 'Cambiar de carril', over: 'Saltar el obstáculo' },
+  ja: { left: '左', right: '右', jump: 'ジャンプ', goal: 'ゴールまで走る', life: 'ライフ', coin: 'コイン', faster: 'ここから速い', last: 'あと少し', side: 'レーンを変える', over: '飛び越える' } }[(window.ANYPLAY || {}).lang] || EN;
+
+K3.ready.then(async () => {
+  const color = CFG.color || '#e4572e', ground = CFG.ground || 'grass', heroName = CFG.hero || 'robot', pace = Math.max(.6, Math.min(1.6, Number(CFG.speed) || 1));
+  K3.setup({ sky: CFG.sky || 'day', ground, fogFar: 260 });
+  const hero = new K3.THREE.Group(); K3.add(hero, 0, 0, 0);
+  // 모델을 못 받아 와도 달릴 수 있게 상자 인형으로 대신한다
+  const body = await K3.model(heroName, { color: heroName === 'car' ? color : undefined }).catch(() => {
+    const g = new K3.THREE.Group(), a = K3.rbox(.9, 1.1, .6, color), h = K3.ball(.38, '#f0c79a'); a.position.y = .8; h.position.y = 1.75; g.add(a, h); g.play = () => g; return g;
+  });
+  hero.add(body);
+  const RUN = { robot: 'Running', soldier: 'Run' }[heroName];
+  if (RUN) body.play(RUN);
+  K3.follow(hero, { dist: 8, height: 4.4, look: 9 });
+
+  // 길 옆 풍경
+  const make = { grass: i => i % 5 === 4 ? K3.rock(1.3) : K3.tree(1.1 + (i % 3) * .25), snow: i => i % 6 === 5 ? K3.rock(1.6, '#b9c4cc') : K3.pine(1.2 + (i % 3) * .4), sand: i => K3.rock(1 + (i % 3) * .5, '#b98a5a'), city: i => i % 4 === 3 ? K3.lamp() : K3.building(9, 14 + (i * 7 % 18), 9) }[ground] || (() => K3.tree(1.2));
+  const deco = []; for (let i = 0; i < 34; i++) { const s = make(i), far = ground === 'city' && i % 4 !== 3 ? 14 : 8.5 + (i * 5 % 4); K3.add(s, (i % 2 ? 1 : -1) * far, s.position.y, -i * 8); deco.push(s); }
+
+  const LANES = [-3, 0, 3], S = { on: false, lane: 1, vy: 0, items: [], next: 0, dist: 0, coins: 0, life: 3, safe: 0 }, END = 900;
+  let G;
+  const hud = () => K.hud([{ label: W.life, value: S.life }, { label: W.coin, value: S.coins }]);
+  K.buttons([{ key: 'ArrowLeft', label: W.left }, { key: 'ArrowRight', label: W.right }, { key: 'Space', label: W.jump }]);
+
+  function reset() {
+    S.items.forEach(o => K3.remove(o.m));
+    Object.assign(S, { on: true, lane: 1, vy: 0, items: [], next: 1.6, dist: 0, coins: 0, life: 3, safe: 0 });
+    hero.position.set(0, 0, 0); body.visible = true; if (RUN) body.play(RUN); hud();
+    G = K.goal({ text: W.goal, target: END, unit: 'm', stages: [W.faster, W.last], win: () => end(true) });
+  }
+  async function end(won) {
+    if (!S.on) return; S.on = false; G.stop(); body.visible = true;
+    if (heroName === 'robot') body.play(won ? 'Dance' : 'Death');
+    if (!won) K.sfx.lose();
+    const score = Math.floor(S.dist) + S.coins * 20;
+    await K.screen({ title: won ? K.t.win : K.t.lose, score, best: K.best(score), color });
+    reset();
+  }
+  function spawn() {
+    // 세 길 중 하나는 늘 비워 둔다. 고개가 느려도 피할 수 있게
+    const free = K.randi(0, 2);
+    LANES.forEach((x, i) => {
+      const wall = i !== free && Math.random() < .55, coin = !wall && Math.random() < .6;
+      if (!wall && !coin) return;
+      const m = wall ? K3.rbox(2.2, 1.1, .8, CFG.wall || '#8a4b32') : K3.coin(.55);
+      K3.add(m, x, wall ? .6 : 1.2, -85); S.items.push({ m, wall });
+    });
+  }
+
+  K3.loop(dt => {
+    if (!S.on) return;
+    const speed = Math.min(26, 12 + S.dist * .012) * pace, dz = speed * dt;
+    S.dist += dz; S.safe -= dt;
+    if (K.pressed('ArrowLeft')) S.lane = Math.max(0, S.lane - 1);
+    if (K.pressed('ArrowRight')) S.lane = Math.min(2, S.lane + 1);
+    if (K.pressed('Space') && hero.position.y <= 0) { S.vy = 9.5; if (heroName === 'robot') body.play('Jump'); K.sfx.jump(); }
+    S.vy -= 22 * dt; hero.position.y = Math.max(0, hero.position.y + S.vy * dt);
+    if (hero.position.y === 0 && S.vy < 0) { S.vy = 0; if (RUN) body.play(RUN); }
+    const to = LANES[S.lane] - hero.position.x; hero.position.x += to * Math.min(1, dt * 9); hero.rotation.z = -to * .05;
+    body.visible = S.safe <= 0 || Math.floor(S.safe * 5) % 2 === 0;
+    K3.scrollGround(dz); K3.endless(deco, dz, 34 * 8);
+    if ((S.next -= dt) <= 0) { S.next = Math.max(1.05, 1.7 - S.dist * .0006) / pace; spawn(); }
+    S.items = S.items.filter(o => {
+      o.m.position.z += dz;
+      const near = Math.abs(o.m.position.z) < .9 && Math.abs(o.m.position.x - hero.position.x) < 1.3;
+      if (near && !o.wall && hero.position.y < 2) { S.coins++; hud(); const p = K3.toScreen(o.m); K.fx.pop(p.x, p.y, '+1', '#f3d34a'); K.sfx.coin(); K3.remove(o.m); return false; }
+      if (near && o.wall && hero.position.y < .9 && S.safe <= 0) { S.life--; S.safe = 1.6; hud(); K.sfx.hit(); K3.shake(.3); K3.debris(o.m.position, CFG.wall || '#8a4b32', 10); K3.remove(o.m); return false; }
+      if (o.m.position.z > 12) { K3.remove(o.m); return false; }
+      return true;
+    });
+    G.set(Math.min(END, Math.floor(S.dist)));
+    if (S.life <= 0) end(false);
+  });
+
+  await K.screen({ title: CFG.title || 'Run', sub: CFG.sub || W.goal, controls: [['ArrowLeft', W.side], ['ArrowRight', W.side], ['Space', W.over]], color });
+  reset();
+});
+</script></body>
+</html>
