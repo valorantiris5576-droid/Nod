@@ -249,7 +249,7 @@ async function api(task, body) {
 }
 
 function bridgeMain(S) {
-  window.ANYPLAY = { speed: S.speed || 1, reduceMotion: !!S.reduceMotion, lang: S.lang || 'ko', best: S.best || {}, art: S.art || '' };
+  window.ANYPLAY = { speed: S.speed || 1, reduceMotion: !!S.reduceMotion, lang: S.lang || 'ko', best: S.best || {}, art: S.art || '', pal: S.pal || [] };
   function send(m) { m.ap = 1; try { parent.postMessage(m, '*'); } catch (e) {} }
   window.addEventListener('error', function (e) { send({ type: 'error', msg: String(e.message || 'error') + (e.lineno ? ' (line ' + e.lineno + ')' : '') }); });
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; send({ type: 'error', msg: 'Promise: ' + String(r && r.message || r) }); });
@@ -292,7 +292,10 @@ function inject(code, opts) {
 }
 
 const usesK3 = code => /\bK3\./.test(code);
-const testGame = code => runTest(inject(code, { autotest: true, speed: 1, reduceMotion: true, three: usesK3(code) }), usesK3(code));
+// 게임 색 3개는 코드 끝 주석에 같이 적어 둔다. 그래야 공유하거나 리믹스해도 색이 따라간다.
+const palOf = g => (String(g.code || '').match(/<!--pal:([#0-9a-fA-F,]+)-->/)?.[1] || '').split(',').filter(Boolean);
+const withPal = (code, plan) => plan?.style?.colors?.length ? code + '\n<!--pal:' + plan.style.colors.join(',') + '-->' : code;
+const testGame = (code, plan) => runTest(inject(code, { autotest: true, pal: plan?.style?.colors || [], speed: 1, reduceMotion: true, three: usesK3(code) }), usesK3(code));
 
 function setStep(i, state, note) {
   const li = $$('#steps li')[i];
@@ -313,11 +316,11 @@ async function buildGame(plan, idea, id, crew = {}) {
   };
   try {
     setStep(0, 'done');
-    const { code, score, made } = await makeGame({ plan, idea, team: crew.team, spent: crew.spent || 0, api, test: testGame, say });
+    const { code, score, made } = await makeGame({ plan, idea, team: crew.team, spent: crew.spent || 0, api, test: code => testGame(code, plan), say });
     console.info('Nod', plan.title, made);
     [1, 2].forEach(i => setStep(i, 'done'));
     setStep(3, score === null ? 'fail' : 'done', score === null ? t('nSkip') : t('nScore', score));
-    return finishGame(plan, idea, id, code, score, null, null, made);
+    return finishGame(plan, idea, id, withPal(code, plan), score, null, null, made);
   } catch (e) {
     $('#ldNote').textContent = t('nFail') + e.message;
     await new Promise(r => setTimeout(r, 2500));
@@ -744,7 +747,7 @@ async function openGame(g) {
   save('ap-plays', plays);
   $('#pTitle').textContent = g.title;
   $('#player').classList.remove('hidden');
-  $('#frame').srcdoc = inject(g.code, { speed: profile.speed, reduceMotion: profile.reduceMotion, best: bests[g.id] || {}, art: arts[g.id] || '' });
+  $('#frame').srcdoc = inject(g.code, { speed: profile.speed, reduceMotion: profile.reduceMotion, best: bests[g.id] || {}, art: arts[g.id] || '', pal: palOf(g) });
   if (!arts[g.id]) requestArt(g);
   if (profile.mode !== 'hand' && profile.mode !== 'voice' && (profile.head || profile.mouth || profile.blink)) toggleFace(true);
   setTimeout(() => $('#frame').focus(), 300);
