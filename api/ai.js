@@ -385,9 +385,9 @@ Rules:
 Output only the paragraph.`;
 
 const ART_STYLE = {
-  ui: 'flat screen-printed poster illustration, a few large solid color shapes, paper-cut silhouettes, calm even light',
-  '3d': 'flat screen-printed poster illustration, bold perspective, strong diagonal motion, a few large solid color shapes',
-  '2d': 'flat screen-printed poster illustration, big simple silhouettes, playful proportions, a few large solid color shapes'
+  ui: 'handmade miniature set photographed in a studio, matte painted clay and wood, small believable props',
+  '3d': 'handmade miniature set photographed in a studio, matte painted clay and wood, low camera close to the ground, strong sense of speed',
+  '2d': 'handmade miniature set photographed in a studio, matte painted clay and wood, simple rounded shapes'
 };
 async function art(plan) {
   if (!imageModels.length) await discover();
@@ -399,11 +399,11 @@ async function art(plan) {
   if (scene.length < 40) scene = `A dramatic moment from the game "${String(plan?.title || '').slice(0, 30)}": ${plan?.oneLine || ''} ${plan?.hook || ''}`;
   const prompt = [
     `Vertical 3:4 key art poster for a top grossing mobile game. Scene: ${scene}`,
-    `Style: ${style}. Limited palette of five or six solid inks, slightly imperfect hand-cut edges, clear readable silhouettes, matte finish, no outlines unless needed.`,
+    `Style: ${style}. Soft daylight or a single practical light that fits the time of day, real soft shadows, five or six solid colors, clear readable silhouettes. People have simple round heads with small black oval eyes.`,
     'One clear focal point in the middle, a detailed environment all around it. Mature and stylish, made for teenagers and adults, not for toddlers.',
     'Keep the top 25% calm (sky, wall, soft light) with no important details, a title logo goes there later.',
     'Absolutely no text, letters, words, numbers, signs, logos or symbols anywhere.',
-    'Avoid: 3D render, glossy plastic skin, gradients, glow, neon purple and pink light, lens flare, bokeh, photorealism, cartoon mascot, chibi, sticker style, clip art, flat icons, floating coins or badges, plus signs, UI screenshots, borders, watermarks, deformed hands or faces.'
+    'Avoid: glossy plastic skin, gradient backgrounds, glow, neon purple and pink light, lens flare, bokeh, photorealism, cartoon mascot, chibi, sticker style, clip art, flat icons, floating coins or badges, plus signs, UI screenshots, borders, watermarks, deformed hands or faces.'
   ].join(' ');
   let last = 'no image model';
   const PK = process.env.POLLINATIONS_KEY;
