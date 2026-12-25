@@ -2,6 +2,7 @@ import { PATCH_RULE, applyPatch, hasPatch } from './_patch.js';
 import { team, ask, ping, has } from './_team.js';
 import { JUDGE_SYS, readScore, mergeScores } from './_judge.js';
 import { SOLO_SYS, IMPROVE_SYS } from './_lesson.js';
+import { funList, funLesson } from './_fun.js';
 import { PARTS, partList, partSys } from './_parts.js';
 import { ORDER_FORM, HOUSE_RULES, gaps, fill } from './_order.js';
 
@@ -41,6 +42,11 @@ const PLAN_SYS = `너는 모바일 게임 기획자야. 사용자의 아이디�
 - 한 판은 90초~4분. 뒤로 갈수록 긴장이 커지고 마지막에 보스, 역전, 마지막 한 판 같은 정점이 있다.
 - 부딪힘, 명중, 성공에는 바로 큰 반응이 있다. 운으로만 정해지거나 숫자만 올라가거나 글만 읽는 게임은 금지.
 - 어지럽지 않게: 화면 흔들림은 맞았을 때만 짧게, 번쩍임은 최소로.
+fun (재미 방식. 별점 높은 게임들이 왜 재밌는지 정리한 목록에서 고른다):
+  ${funList()}
+  - 장르 이름이 아니라 플레이어가 하는 일로 고른다. 첫 번째는 중심, 두 번째는 곁들임이다. 뻔하지 않은 짝이면 더 좋다(가게 + 배짱, 청소 + 스치기). 하지만 주문한 게임답지 않으면 고르지 않는다.
+  - 고르기 전에 서로 다른 게임 세 가지를 떠올려 보고, 옆 사람이 구경하다가 "나도 해 볼래"라고 할 것 하나를 고른다. 버린 둘은 tried에 적는다.
+beats (한 판의 흐름을 시간으로 적는다. 개발 AI가 그대로 만들고 테스터가 확인한다): 7개쯤. 4초 안에 첫 성공, 12초 안에 첫 고민이나 첫 성장. 그 뒤 10~20초마다 전에 없던 일(새 상대, 새 규칙, 새 장소, 뒤집기)이 하나씩, 숫자와 함께. 같은 일이 많아지거나 빨라지기만 하는 것은 새로운 일이 아니다.
 part (손맛이 어려운 전투를 미리 만들어 둔 부품. 핵심이 딱 맞을 때만 고르고, 아니면 반드시 'none'. 억지로 끼워 맞추면 실패):
   ${partList()}
   'none': 그 밖의 모든 게임. 개발 AI가 처음부터 직접 만든다.
@@ -335,11 +341,16 @@ async function discover() {
 
 // 무료 사용량은 모델마다 따로 센다. 좋은 flash는 하루에 조금만 쓸 수 있어서 기획과 코드에 아껴 쓰고,
 // 번역이나 제목 같은 가벼운 일(light)은 하루에 많이 쓸 수 있는 flash-lite가 먼저 한다.
-async function models(light) {
+async function models(light, only) {
   const d = await discover();
   const all = [...new Set([...(d.length ? d : PREFER), ...PREFER])].filter(m => !/pro/.test(m));
   const lite = all.filter(m => /lite/.test(m)), strong = all.filter(m => !/lite/.test(m));
   const list = [...new Set([process.env.GEMINI_MODEL, ...(light ? [...lite, ...strong] : [...strong, ...lite])].filter(Boolean))];
+  if (only) {
+    // 가벼운 모델이 짠 게임은 밋밋하다. 게임을 짤 때는 센 모델만 쓰고, 잠깐 붐비는 것은 뒤로만 미룬다
+    const can = strong.filter(m => !(['day', 'gone'].includes(bad[m]?.why) && bad[m].until > Date.now()));
+    return can.sort((a, b) => (bad[a]?.until > Date.now()) - (bad[b]?.until > Date.now())).slice(0, 4);
+  }
   const ok = list.filter(m => !(bad[m]?.until > Date.now()));
   return (ok.length ? ok : list).slice(0, 8);
 }
@@ -397,7 +408,7 @@ async function gemini(system, user, json, lang, check, images, opt = {}) {
   // 늦는 모델을 얼마나 혼자 기다릴지. 코드는 원래 오래 걸린다
   const late = opt.late ? Math.min(opt.late, ms * .7) : json || opt.light ? Math.min(14000, ms / 3) : Math.min(45000, ms / 2);
   const stop = new AbortController(), tries = opt.tries = [];
-  let list = await models(opt.light);
+  let list = await models(opt.light, opt.strong);
   // 심사는 만든 모델 말고 다른 모델이 먼저 한다
   if (opt.avoid) list = [...list.filter(m => m !== opt.avoid), ...list.filter(m => m === opt.avoid)];
   if (!opt.only && has('openrouter')) list.splice(opt.light ? list.length : 2, 0, 'openrouter');
@@ -555,9 +566,9 @@ function parseJson(t) {
 }
 
 // 이름으로 AI를 골라 부른다. 답이 양식에 안 맞으면 한 번만 다시 묻는다.
-async function think(by, system, user, { json, lang, check, ms, only, deep, images }) {
+async function think(by, system, user, { json, lang, check, ms, only, deep, images, lite }) {
   ms = Math.min(Number(ms) || 270000, 270000);
-  if (!by || by === 'gemini') { const o = { ms, only: !!only && team().coders.length > 1, ...(deep ? { think: 'medium', late: 75000 } : {}) }; return { text: await gemini(system, user, json, lang, check, images || null, o), model: o.used }; }
+  if (!by || by === 'gemini') { const o = { ms, only: !!only && team().coders.length > 1, ...(deep ? { think: 'medium', late: 75000, strong: !lite && team().coders.length > 1 } : {}) }; return { text: await gemini(system, user, json, lang, check, images || null, o), model: o.used }; }
   if (!team().coders.includes(by) && by !== team().checker) throw new Error('모르는 AI예요');
   const end = Date.now() + ms;
   for (let i = 0; i < 2 && end - Date.now() > 3000; i++) {
@@ -640,7 +651,7 @@ export default async function handler(req, res) {
       if (!plan?.kit) {
         // 키트 없이: 수업 자료만 읽고 게임 전체를 처음부터 짠다
         const { part, engine, template, color, scene, tried, ...order } = plan || {};
-        const { text: t, model } = await think(by, SOLO_SYS, head + JSON.stringify(order, null, 2), { lang, check: x => isHtml(x) && isSolo(x), ms, only: true, deep: true });
+        const { text: t, model } = await think(by, SOLO_SYS + funLesson(plan), head + JSON.stringify(order, null, 2), { lang, check: x => isHtml(x) && isSolo(x), ms, only: true, deep: true, lite: !!req.body.lite });
         return res.json({ code: clean(t), model });
       }
       const { text: t, model } = await think(by, PARTS[plan?.part] ? partSys(plan.part) : (plan?.engine === '2d' ? BUILD_SYS : plan?.engine === 'ui' ? BUILD_UI_SYS : BUILD3D_SYS) + HOUSE_RULES, head + JSON.stringify(plan, null, 2), { lang, check: isHtml, ms, only: true });
@@ -648,8 +659,8 @@ export default async function handler(req, res) {
     }
     if (task === 'improve') {
       const shots = (Array.isArray(req.body.shots) ? req.body.shots : []).filter(x => typeof x === 'string' && x.startsWith('data:image/')).slice(0, 4);
-      const user = `사용자가 말한 게임: ${idea || plan?.want || ''}\n꼭 있어야 하는 것: ${(plan?.must || []).join(' / ')}\n고민: ${plan?.decision || ''}\n\n심사와 테스트에서 나온 문제:\n- ${(problems || []).join('\n- ') || '없음. 더 재밌게 만들 곳을 스스로 찾는다'}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 사진 ${shots.length}장 (시작, 초반, 후반, 끝)\n\n코드:\n${code}`;
-      const { text: t, model } = await think(by, IMPROVE_SYS(PATCH_RULE), user, { lang, check: x => hasPatch(x) || (isHtml(x) && isSolo(x)), ms, only: true, deep: true, images: by === 'gemini' || !by ? shots : null });
+      const user = `사용자가 말한 게임: ${idea || plan?.want || ''}\n꼭 있어야 하는 것: ${(plan?.must || []).join(' / ')}\n고민: ${plan?.decision || ''}\n한 판의 흐름: ${(plan?.beats || []).join(' / ')}\n\n심사와 테스트에서 나온 문제:\n- ${(problems || []).join('\n- ') || '없음. 더 재밌게 만들 곳을 스스로 찾는다'}\n\n플레이 기록:\n${req.body.log || '(없음)'}\n\n화면 사진 ${shots.length}장 (시작, 초반, 후반, 끝)\n\n코드:\n${code}`;
+      const { text: t, model } = await think(by, IMPROVE_SYS(PATCH_RULE, funLesson(plan)), user, { lang, check: x => hasPatch(x) || (isHtml(x) && isSolo(x)), ms, only: true, deep: true, images: by === 'gemini' || !by ? shots : null });
       const memo = (t.match(/^\s*(?:메모|Memo|Nota|メモ)\s*[:：]\s*(.+)$/im)?.[1] || '').trim().slice(0, 80);
       const p = applyPatch(code, t);
       if (p.done) return res.json({ code: p.code, changed: p.done, missed: p.missed, model, memo });

@@ -1,8 +1,9 @@
 // 주문서: AI끼리 주고받는 게임 설명서. 항상 같은 칸을 채우고, 빈 칸이 있으면 코드가 돌려보낸다.
+import { funOf } from './_fun.js';
 const KEYS = ['ArrowLeft', 'ArrowRight', 'Space'];
 const HEX = /^#[0-9a-f]{6}$/i;
 
-export const ORDER_FORM = `{"want":"사용자가 원하는 게임 한 문장","must":["그 게임답게 만드는 플레이 요소 3~5개"],"title":"짧은 제목","oneLine":"시작 화면에 뜨는 한 줄 설명","goal":"무엇을 하면 이기는지, 숫자가 들어간 한 문장","goalTarget":10,"goalUnit":"건","timeLimit":60,"fail":"언제 지는지 숫자로, 예: 운석에 3번 맞으면","ramp":"처음 10초는 쉽게, 그 뒤 몇 초마다 무엇이 얼마나 어려워지는지 숫자로","controls":[{"key":"ArrowLeft","action":"고개 왼쪽: 무엇을 하는지"},{"key":"ArrowRight","action":"고개 오른쪽: 무엇을 하는지"},{"key":"Space","action":"입 벌리기: 무엇을 하는지"}],"style":{"colors":["#배경색","#주인공과 버튼색","#강조색"],"mood":"분위기 한 단어","words":"이 게임만의 말투 한 문장 예시"},"ban":["이 게임에서 특히 피할 뻔한 것 2~3개"],"decision":"몇 초마다 무엇과 무엇 사이에서 고민하는지","twist":"판마다 달라지는 것과 중간에 규칙이 바뀌는 순간","part":"none 또는 부품 이름","tried":["먼저 떠올랐지만 뻔해서 버린 생각과 이유 2개"],"hook":"처음 10초에 빠져드는 순간","loop":"30초마다 반복되는 핵심 재미 한 문장","state":["게임이 기억하는 값과 처음 값"],"actions":[{"input":"버튼 이름이나 키","effect":"무엇이 몇만큼 바뀌는지와 화면 반응"}],"stages":["중간 단계 안내 문구","마지막 단계 안내 문구"],"climax":"마지막 순간","rules":["규칙1","규칙2","규칙3"],"scene":"표지 그림용 영어 한 문단: 누가, 어디서, 무엇을 하는 순간인지, 카메라 각도와 빛","access":"손을 못 쓰거나 잘 못 보거나 못 듣는 사람도 똑같이 즐기는 방법","genre":"grow|puzzle|race|sim|action|etc","minutes":2,"engine":"2d|ui|3d"}`;
+export const ORDER_FORM = `{"want":"사용자가 원하는 게임 한 문장","must":["그 게임답게 만드는 플레이 요소 3~5개"],"title":"짧은 제목","oneLine":"시작 화면에 뜨는 한 줄 설명","goal":"무엇을 하면 이기는지, 숫자가 들어간 한 문장","goalTarget":10,"goalUnit":"건","timeLimit":60,"fail":"언제 지는지 숫자로, 예: 운석에 3번 맞으면","ramp":"처음 10초는 쉽게, 그 뒤 몇 초마다 무엇이 얼마나 어려워지는지 숫자로","controls":[{"key":"ArrowLeft","action":"고개 왼쪽: 무엇을 하는지"},{"key":"ArrowRight","action":"고개 오른쪽: 무엇을 하는지"},{"key":"Space","action":"입 벌리기: 무엇을 하는지"}],"style":{"colors":["#배경색","#주인공과 버튼색","#강조색"],"mood":"분위기 한 단어","words":"이 게임만의 말투 한 문장 예시"},"ban":["이 게임에서 특히 피할 뻔한 것 2~3개"],"decision":"몇 초마다 무엇과 무엇 사이에서 고민하는지","twist":"판마다 달라지는 것과 중간에 규칙이 바뀌는 순간","part":"none 또는 부품 이름","tried":["먼저 떠올랐지만 뻔해서 버린 생각과 이유 2개"],"fun":["중심이 되는 재미 방식","곁들일 방식 하나. 맞는 것이 없으면 빈 배열"],"beats":["0초: 첫 화면에서 벌어지는 일","4초: 첫 성공과 반응","12초: ","25초: ","45초: ","65초: ","85초: 정점"],"hook":"처음 10초에 빠져드는 순간","loop":"30초마다 반복되는 핵심 재미 한 문장","state":["게임이 기억하는 값과 처음 값"],"actions":[{"input":"버튼 이름이나 키","effect":"무엇이 몇만큼 바뀌는지와 화면 반응"}],"stages":["중간 단계 안내 문구","마지막 단계 안내 문구"],"climax":"마지막 순간","rules":["규칙1","규칙2","규칙3"],"scene":"표지 그림용 영어 한 문단: 누가, 어디서, 무엇을 하는 순간인지, 카메라 각도와 빛","access":"손을 못 쓰거나 잘 못 보거나 못 듣는 사람도 똑같이 즐기는 방법","genre":"grow|puzzle|race|sim|action|etc","minutes":2,"engine":"2d|ui|3d"}`;
 
 export function gaps(p) {
   const out = [];
@@ -31,6 +32,7 @@ export function fill(p, parts = {}) {
     controls: controls.length ? controls : KEYS.map(key => ({ key, action: '' })),
     style: { ...(p.style || {}), colors: [0, 1, 2].map(i => colors[i] || spare[i]) },
     color: colors[1] || spare[1],
+    fun: funOf(p), beats: (Array.isArray(p.beats) ? p.beats : []).map(String).slice(0, 9),
     part, engine: parts[part]?.engine || (['2d', 'ui', '3d'].includes(p.engine) ? p.engine : '2d'),
     template: 'none'
   };
