@@ -224,7 +224,7 @@ export function runTest(html, three, limit) {
 
 // 키트 없이 만든 게임을 직접 해 본다. 같은 게임을 두 창에서 켜서, 한쪽은 잘하는 사람처럼 하고 한쪽은 가만히 있는다.
 export function soloMain() {
-  var B = window.__bridge, send = B.send, wait = B.wait, idle = B.role === 'idle', SPEED = 2, bugs = {}, frames = 0;
+  var B = window.__bridge, send = B.send, wait = B.wait, idle = B.role === 'idle', SPEED = 2, bugs = {}, frames = 0, marks = window.__marks = [];
   window.AudioContext = window.webkitAudioContext = undefined;
   // 3D 화면도 사진에 찍히게 한다
   var get = HTMLCanvasElement.prototype.getContext;
@@ -269,7 +269,7 @@ export function soloMain() {
     await wait(500); await shot('start');
     if (state() === 'start') { B.tap(' '); if (!await until(playing, 1800)) { bug('The start screen does not go to play when the mouth opens (Nod.press)'); return; } }
     window.ANYPLAY.speed = SPEED;
-    var a = info(), first = a, t0 = performance.now(), f0 = frames, span = idle ? 15000 : 17000, held = '', heldAt = 0, picks = 0, wasPick = false, same = '', sameAt = t0, quiet = 0, quietAt = 0, next = 0, line = [], early = t0 + 4000, late = t0 + span - 3000, low = 1, endAt = 0, result = '', best = 0, top = 0, gt = function (x) { return Math.round((x - t0) / 1000 * SPEED); };
+    var a = info(), first = a, t0 = performance.now(), f0 = frames, span = idle ? 15000 : 22000, did = { left: 0, right: 0, press: 0 }, held = '', heldAt = 0, picks = 0, wasPick = false, same = '', sameAt = t0, quiet = 0, quietAt = 0, next = 0, line = [], early = t0 + 4000, late = t0 + span - 3000, low = 1, endAt = 0, result = '', best = 0, top = 0, gt = function (x) { return Math.round((x - t0) / 1000 * SPEED); };
     while (performance.now() - t0 < span) {
       var now = performance.now(), s = state();
       if (over()) { result = s; endAt = now; break; }
@@ -278,14 +278,14 @@ export function soloMain() {
       var key = a.p.toFixed(3) + '|' + a.s + '|' + a.hp.toFixed(2) + '|' + s; if (key !== same) { if (now - sameAt > quiet) { quiet = now - sameAt; quietAt = sameAt; } same = key; sameAt = now; }
       if (now >= next) { next = now + 2000; line.push(gt(now) + 's: progress ' + Math.round(a.p * 100) + '% score ' + a.s + ' hp ' + Math.round(a.hp * 100) + '%' + (a.note ? ' ' + a.note : '')); }
       if (early && now > early) { early = 0; await shot('playing'); } if (late && now > late) { late = 0; await shot('later'); }
-      var want = ''; if (idle) want = s === 'pick' && Math.floor(now / 700) % 2 ? ' ' : ''; else { try { var k = GAME.bot(); want = k === 'left' ? 'ArrowLeft' : k === 'right' ? 'ArrowRight' : k === 'press' ? ' ' : ''; } catch (e) { bug('GAME.bot() fails: ' + e.message); } }
+      var want = ''; if (idle) want = s === 'pick' && Math.floor(now / 700) % 2 ? ' ' : ''; else { try { var k = GAME.bot(); want = k === 'left' ? 'ArrowLeft' : k === 'right' ? 'ArrowRight' : k === 'press' ? ' ' : ''; if (s === 'play' && did[k] != null) did[k]++; } catch (e) { bug('GAME.bot() fails: ' + e.message); } }
       if (held && (want !== held || now - heldAt > 380)) { B.up(held); held = ''; await wait(25); }
       if (want === ' ') { B.tap(' '); await wait(130); } else if (want && !held) { B.down(want); held = want; heldAt = now; }
       await wait(45);
     }
     if (held) B.up(held); if (performance.now() - sameAt > quiet) { quiet = performance.now() - sameAt; quietAt = sameAt; }
     window.ANYPLAY.speed = 1;
-    var secs = gt(endAt || performance.now()), sum = { p: best, s: top - first.s, hp: low, end: result, secs: secs, picks: picks, quiet: Math.round(quiet / 1000 * SPEED) };
+    var secs = gt(endAt || performance.now()), sum = { p: best, s: top - first.s, hp: low, end: result, secs: secs, picks: picks, quiet: Math.round(quiet / 1000 * SPEED), did: did, marks: marks.filter(function (m) { return m[0] >= t0; }).map(function (m) { return [gt(m[0]), m[1]]; }) };
     if (!idle) { line.forEach(log); log('Longest quiet time (nothing changes): ' + sum.quiet + 's, from ' + gt(quietAt) + 's'); log('Upgrade choices in ' + secs + 's: ' + picks); log('Frames per second: ' + Math.round((frames - f0) / ((performance.now() - t0) / 1000))); }
     send({ type: 'sum', sum: sum });
     if (idle) return;
@@ -299,6 +299,27 @@ export function soloMain() {
 }
 
 // make(role)는 그 역할로 켤 게임 HTML을 돌려준다
+// 지루한 곳을 숫자로 잰다. 기준은 별점 높은 게임들이 지키는 박자다: 첫 성공이 빠르고, 빈 시간이 없고, 계속 새 일이 생긴다
+export function dull(x) {
+  const out = [], ev = x.marks.filter(m => m[1] !== 'warn'), of = k => x.marks.filter(m => m[1] === k), win = x.marks.filter(m => /^(act|near|big)$/.test(m[1]));
+  if (x.secs < 12) return out;
+  if (!x.marks.length) return ['Nod.mark is never called, so nobody can tell if anything happens. Call it at every success, danger signal, hit and new thing'];
+  if (!win.length) out.push('The good player never succeeds at anything in ' + x.secs + 's');
+  else if (win[0][0] > 7) out.push('The first success comes only at ' + win[0][0] + 's. Give the first one within 4s');
+  let gap = 0, at = 0, last = 0;
+  [...ev.map(m => m[0]), x.secs].forEach(t => { if (t - last > gap) { gap = t - last; at = last; } last = t; });
+  if (gap > 7) out.push('Nothing happens for ' + gap + 's, from ' + at + 's to ' + (at + gap) + 's');
+  const fresh = new Set(of('new').map(m => m[0])).size, want = Math.floor(x.secs / 15);
+  if (fresh < want) out.push('Only ' + fresh + ' new things (enemy, rule, place, event) appear in ' + x.secs + 's. Make at least ' + want + ', each one different');
+  if (!of('hurt').length && !of('near').length && x.hp > .95) out.push('The good player is never in danger. Add threats that make even a good player lose something or barely escape');
+  if (x.secs >= 24) { const half = x.secs / 2, a = ev.filter(m => m[0] < half).length, b = ev.length - a; if (b < a * .9) out.push('It gets quieter instead of busier: ' + a + ' events in the first half, ' + b + ' in the second'); }
+  const n = x.did.left + x.did.right + x.did.press;
+  if (n > 20 && !x.did.press) out.push('The mouth (Space) is never useful. Give it a decision: when to use it must matter');
+  if (n > 20 && x.did.press > n * .92) out.push('The good player only opens the mouth. Left and right must matter too');
+  if (x.secs >= 24 && !x.picks && !of('big').length) out.push('No big moment and no choice of growth in ' + x.secs + 's');
+  return out;
+}
+
 export async function runSolo(make, three) {
   const [out, still] = await Promise.all([runTest(make('bot'), three, 42000), runTest(make('idle'), three, 42000)]);
   const a = out.sum, b = still.sum;
@@ -308,6 +329,8 @@ export async function runSolo(make, three) {
     if (b.end === 'win' || (b.end !== 'lose' && b.p > .04 && b.p >= a.p * .8 && b.s >= a.s * .8)) out.push('Doing nothing gets as far as playing well. The player\'s choices must decide the result: idle play has to lose');
     else if (!a.end && a.p <= .005 && a.s <= 0) out.push('In ' + a.secs + ' seconds of play neither the score nor the goal moved. The main loop does not work, or GAME.bot() / GAME.info() do not match the game');
     if (b.end !== 'lose') out.log.push('DULL: an idle player does not lose within ' + b.secs + 's');
+    out.dull = dull(a); out.log.push(...out.dull.map(x => 'DULL: ' + x));
+    out.log.push('Events per 10s: ' + Array.from({ length: Math.ceil(a.secs / 10) }, (_, i) => a.marks.filter(m => m[0] >= i * 10 && m[0] < i * 10 + 10).length).join(', '));
   }
   still.filter(x => !out.includes(x)).slice(0, 2).forEach(x => out.push(x));
   return out;

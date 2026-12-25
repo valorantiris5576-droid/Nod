@@ -17,6 +17,8 @@
     get dir() { return (held.right ? 1 : 0) - (held.left ? 1 : 0); },
     press: function () { if (taps > 0) { taps = 0; return true; } return false; },
     goLeft: once('leftTap'), goRight: once('rightTap'),
+    // 재밌는 일이 언제 얼마나 자주 생기는지 테스터가 세는 표시. 실제로 놀 때는 아무 일도 하지 않는다
+    mark: function (kind) { if (window.__marks && __marks.length < 4000) __marks.push([performance.now(), String(kind)]); },
     clear: function () { taps = 0; N.leftTap = N.rightTap = 0; },
     get speed() { return (window.ANYPLAY && window.ANYPLAY.speed) || 1; }, get calm() { return !!(window.ANYPLAY && window.ANYPLAY.reduceMotion); },
     lang: A.lang || 'ko', colors: A.pal || [],
