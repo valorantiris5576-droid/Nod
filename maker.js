@@ -9,7 +9,7 @@ const sleep = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
 
 // 큰 값이 좋은 버전. 오류 없는 게임이 항상 먼저고, 그다음이 평가 점수다.
 export function rank(v) {
-  return (v.errors.length ? 0 : v.errors.untested ? 30 : 100) - v.errors.length + (v.judge ? v.judge.total - (v.judge.bug ? 5 : 0) - (v.judge.asked === false ? 20 : 0) : 0);
+  return (v.errors.length ? 0 : v.errors.untested ? 30 : 100) - v.errors.length + (v.judge ? v.judge.total - (v.judge.bug ? 5 : 0) - (v.judge.asked === false ? 20 : 0) : 0) - 1.5 * (v.errors.dull?.length || 0);
 }
 const untested = () => Object.assign([], { log: [], shots: [], untested: true });
 const passed = v => !v.errors.length && !!v.judge?.pass;
@@ -45,6 +45,8 @@ export async function makeGame({ plan, idea, team, api, test, say = () => {}, sp
       if (used() >= until) break;
       await Promise.race([bell, sleep(until - used())]);
     }
+    // 센 AI가 다 막혔을 때만 가벼운 AI에게 한 번 부탁한다
+    if (!made.length && !plan.kit && left() > 90000) await call('build', { plan, idea, by: 'gemini', lite: true }, left() - 50000).then(r => version('gemini', r.code, r.model)).then(v => made.push(v), e => failed.push(e));
     if (!made.length) throw failed.find(e => !/^(openrouter|groq|grok)\b/.test(e.message)) || failed[0] || new Error('시간 안에 만들지 못했어요');
     return made.slice();
   }
@@ -71,9 +73,9 @@ export async function makeGame({ plan, idea, team, api, test, say = () => {}, sp
   const first = best.judge?.total ?? null;
   // 키트 없이 만든 게임은 통과했어도 한 번은 직접 해 본 기록을 보고 더 재밌게 고친다
   const solo = !plan.kit, memos = [];
-  const enough = v => passed(v) && (!solo || rounds > 0 || v.judge.total >= 38);
-  while (!enough(best) && misses < 3 && used() < STOP && left() > (solo ? 55000 : 20000)) {
-    const problems = [...best.errors, ...best.reviews, ...(best.judge?.problems || [])].slice(0, 8);
+  const enough = v => passed(v) && (!solo || (rounds > 0 || v.judge.total >= 38) && (v.errors.dull?.length || 0) < 2);
+  while (!enough(best) && misses < 3 && used() < STOP && left() > (solo ? 62000 : 20000)) {
+    const problems = [...best.errors, ...(best.errors.dull || []).slice(0, 4), ...best.reviews, ...(best.judge?.problems || [])].slice(0, 10);
     if (!problems.length && !solo) break;
     rounds++;
     if (solo) say('improve', rounds, memos.at(-1)); else say('fix', best.errors.length ? null : best.judge?.total);
@@ -81,7 +83,7 @@ export async function makeGame({ plan, idea, team, api, test, say = () => {}, sp
       const by = misses && coders.length > 1 ? coders.find(c => c !== best.by) : best.by;
       const body = { code: best.code, problems, by };
       if (solo) Object.assign(body, { plan, idea, log: best.errors.log.join('\n'), shots: best.errors.shots });
-      const r = await call(solo ? 'improve' : 'fix', body, solo ? Math.min(100000, left() - 38000) : Math.min(40000, left() - 11000));
+      const r = await call(solo ? 'improve' : 'fix', body, solo ? Math.min(100000, left() - 42000) : Math.min(40000, left() - 11000));
       if (r.memo) { memos.push(r.memo); say('improve', rounds, r.memo); }
       const next = await version(by, r.code, r.model);
       if (next.errors.length <= best.errors.length) await evaluate(next, []);
