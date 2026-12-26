@@ -192,7 +192,7 @@ export function runTest(html, three, limit) {
     // 화면 밖(-10000px)에 두면 브라우저가 그리기를 멈춘다. 그래서 화면 안, 맨 뒤에 거의 투명하게 둔다.
     f.style.cssText = 'position:fixed;left:0;top:0;width:360px;height:640px;border:0;opacity:.01;z-index:-1;pointer-events:none';
     const errors = [], log = [], shots = {};
-    let done = false, sum = null;
+    let done = false, sum = null, look = [], luck = null;
     const onMsg = e => {
       if (e.source !== f.contentWindow) return;
       const d = e.data || {};
@@ -201,6 +201,8 @@ export function runTest(html, three, limit) {
       if (d.type === 'log' && log.length < 70) log.push(String(d.msg).slice(0, 360));
       if (d.type === 'shot' && typeof d.img === 'string') shots[d.tag] = d.img;
       if (d.type === 'sum') sum = d.sum;
+      if (d.type === 'look') look = d.look;
+      if (d.type === 'luck') luck = d.luck;
       if (d.type === 'done') finish(true);
     };
     function finish(ok) {
@@ -212,7 +214,7 @@ export function runTest(html, three, limit) {
       if (!ok && document.hidden) log.push('Test was cut short because the tab was in the background');
       else if (!ok) errors.push('The game did not finish loading and responding in time. It may be frozen, have an infinite loop, or a script error');
       const out = [...new Set(errors)].slice(0, 8);
-      out.log = log; out.sum = sum; out.shots = ['start', 'playing', 'later', 'end'].map(k => shots[k]).filter(Boolean);
+      out.log = log; out.sum = sum; out.look = look; out.luck = luck; out.shots = ['start', 'playing', 'later', 'end'].map(k => shots[k]).filter(Boolean);
       resolve(out);
     }
     window.addEventListener('message', onMsg);
@@ -235,6 +237,38 @@ export function soloMain() {
   async function until(fn, ms) { var end = performance.now() + ms; while (performance.now() < end) { if (fn()) return true; await wait(40); } return !!fn(); }
   function state() { try { return String(GAME.state()); } catch (e) { bug('GAME.state() fails: ' + e.message); return ''; } }
   function info() { try { var i = GAME.info() || {}; if ([i.progress, i.score].some(function (v) { return v != null && !isFinite(Number(v)); })) bug('GAME.info() has a broken number (NaN): ' + JSON.stringify(i)); return { p: Math.max(0, Math.min(1, Number(i.progress) || 0)), s: Number(i.score) || 0, hp: i.hp == null ? 1 : Number(i.hp) || 0, note: String(i.note || '').slice(0, 60) }; } catch (e) { bug('GAME.info() fails: ' + e.message); return { p: 0, s: 0, hp: 1, note: '' }; } }
+  // 화면에 나온 글자를 살펴본다: 잘린 글자, 겹친 글자, 너무 작은 글자, 이모지
+  var words = {}, pairs = {}, seen = [], when = 0, fill = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (str, x, y, max) {
+    try {
+      if (!idle && this.canvas.isConnected && frames % 9 === 0 && this.globalAlpha > .3 && String(str).trim()) {
+        if (when !== frames) { when = frames; seen = []; }
+        if (seen.length < 40) {
+          var m = this.getTransform(), k = this.canvas.getBoundingClientRect(), q = k.width / this.canvas.width, a = this.measureText(str), w = Math.min(a.width, max || 1e9), left = this.textAlign === 'center' ? w / 2 : this.textAlign === 'right' || this.textAlign === 'end' ? w : 0, px = parseFloat((this.font.match(/([\d.]+)px/) || [])[1]) || 16, sc = Math.hypot(m.a, m.b) * q;
+          var X = (m.a * x + m.c * y + m.e) * q + k.left, Y = (m.b * x + m.d * y + m.f) * q + k.top, base = this.textBaseline === 'middle' ? .5 : this.textBaseline === 'top' || this.textBaseline === 'hanging' ? 0 : .8;
+          var o = { t: String(str).trim().slice(0, 40).replace(/\d+/g, '#'), x0: X - left * sc, x1: X + (w - left) * sc, y0: Y - px * base * sc, y1: Y + px * (1 - base) * sc }, s = state(), e = words[o.t] = words[o.t] || { n: 0, cut: 0, small: 0, in: s };
+          e.n++; if (Math.abs(m.b) < .01 && (o.x0 < k.left - 5 || o.x1 > k.right + 5)) e.cut++; if (px * sc < 13.5) e.small++;
+          if ((s === 'play' || s === 'start') && Math.abs(m.b) < .01) {
+            seen.forEach(function (z) { var ox = Math.min(o.x1, z.x1) - Math.max(o.x0, z.x0), oy = Math.min(o.y1, z.y1) - Math.max(o.y0, z.y0); if (z.t !== o.t && ox > 0 && oy > 0 && ox * oy > .18 * Math.min((o.x1 - o.x0) * (o.y1 - o.y0), (z.x1 - z.x0) * (z.y1 - z.y0))) { var key = '"' + z.t + '" and "' + o.t + '"'; pairs[key] = (pairs[key] || 0) + 1; } });
+            seen.push(o);
+          }
+        }
+      }
+    } catch (x) {}
+    return fill.apply(this, arguments);
+  };
+  function looks() {
+    var all = Object.keys(words), out = [], pick = function (f) { return all.filter(function (t) { return words[t].n > 3 && f(words[t], t); }).slice(0, 3).map(function (t) { return '"' + t + '"'; }).join(', '); };
+    var cut = pick(function (e) { return e.cut > e.n * .5; }), small = pick(function (e) { return e.small > e.n * .5; }), over = Object.keys(pairs).filter(function (k) { return pairs[k] > 5; }).slice(0, 3).join('; ');
+    var face = /\p{Emoji_Presentation}|\uFE0F/u, emo = pick(function (e, t) { return face.test(t); }) || (face.test(document.body.innerText) ? 'in the page text' : '');
+    if (cut) out.push('Text is cut off at the screen edge on a ' + innerWidth + 'px wide phone: ' + cut + '. Measure it with measureText and make the font smaller or break the line');
+    if (over) out.push('Texts are drawn on top of each other: ' + over + '. Give each its own place');
+    if (small) out.push('Text is too small to read: ' + small + '. Use 18px or more');
+    if (emo) out.push('Emoji are used ' + emo + '. Draw the thing or use a word');
+    var pad = document.getElementById('nod-pad'), low = [.18, .5, .82].map(function (x) { return document.elementsFromPoint(innerWidth * x, innerHeight - 45); }).flat().filter(function (e) { return !/^(HTML|BODY|CANVAS)$/.test(e.tagName) && !(pad && (e === pad || pad.contains(e))) && (e.textContent || '').trim() && e.getBoundingClientRect().height < 160; });
+    if (pad && low.length) out.push('The game draws its own buttons under the Nod.buttons bar. Remove your own buttons, their CSS and their code');
+    return out;
+  }
   var playing = function () { var s = state(); return s === 'play' || s === 'pick'; }, over = function () { var s = state(); return s === 'win' || s === 'lose'; };
 
   function load(src) { return new Promise(function (r, no) { var im = new Image(); im.onload = function () { r(im); }; im.onerror = no; im.src = src; }); }
@@ -269,7 +303,7 @@ export function soloMain() {
     await wait(500); await shot('start');
     if (state() === 'start') { B.tap(' '); if (!await until(playing, 1800)) { bug('The start screen does not go to play when the mouth opens (Nod.press)'); return; } }
     window.ANYPLAY.speed = SPEED;
-    var a = info(), first = a, t0 = performance.now(), f0 = frames, span = idle ? 15000 : 22000, did = { left: 0, right: 0, press: 0 }, held = '', heldAt = 0, picks = 0, wasPick = false, same = '', sameAt = t0, quiet = 0, quietAt = 0, next = 0, line = [], early = t0 + 4000, late = t0 + span - 3000, low = 1, endAt = 0, result = '', best = 0, top = 0, gt = function (x) { return Math.round((x - t0) / 1000 * SPEED); };
+    var a = info(), first = a, t0 = performance.now(), f0 = frames, span = idle ? 11000 : 22000, did = { left: 0, right: 0, press: 0 }, held = '', heldAt = 0, picks = 0, wasPick = false, same = '', sameAt = t0, quiet = 0, quietAt = 0, next = 0, line = [], early = t0 + 4000, late = t0 + span - 3000, low = 1, endAt = 0, result = '', best = 0, top = 0, gt = function (x) { return Math.round((x - t0) / 1000 * SPEED); };
     while (performance.now() - t0 < span) {
       var now = performance.now(), s = state();
       if (over()) { result = s; endAt = now; break; }
@@ -288,12 +322,26 @@ export function soloMain() {
     var secs = gt(endAt || performance.now()), sum = { p: best, s: top - first.s, hp: low, end: result, secs: secs, picks: picks, quiet: Math.round(quiet / 1000 * SPEED), did: did, marks: marks.filter(function (m) { return m[0] >= t0; }).map(function (m) { return [gt(m[0]), m[1]]; }) };
     if (!idle) { line.forEach(log); log('Longest quiet time (nothing changes): ' + sum.quiet + 's, from ' + gt(quietAt) + 's'); log('Upgrade choices in ' + secs + 's: ' + picks); log('Frames per second: ' + Math.round((frames - f0) / ((performance.now() - t0) / 1000))); }
     send({ type: 'sum', sum: sum });
-    if (idle) return;
+    if (idle) return luck();
     if (!over()) { try { GAME.end(false); } catch (e) { bug('GAME.end() fails: ' + e.message); } if (!await until(over, 2500)) { bug('GAME.end(false) does not show the lose screen'); return; } }
-    await wait(700); await shot('end'); B.tap(' ');
+    await wait(700); await shot('end'); send({ type: 'look', look: looks() }); B.tap(' ');
     if (!await until(function () { return !over(); }, 1500)) { bug('The result screen does not start a new game when the mouth opens (Nod.press)'); return; }
     if (state() === 'start') { await wait(400); B.tap(' '); await until(playing, 1200); }
     await wait(150); var b = info(); if (best > .3 && b.p > .25) bug('After a restart the progress is still ' + Math.round(b.p * 100) + '%. Reset every value for a new game');
+  }
+  // 아무거나 누르는 사람. 이 사람이 잘하는 사람만큼 하면 찍기 게임이다
+  async function luck() {
+    if (!over()) { try { GAME.end(false); } catch (e) { return; } if (!await until(over, 1500)) return; }
+    await wait(500); B.tap(' '); await until(function () { return !over(); }, 1200); await wait(300);
+    if (state() === 'start') { B.tap(' '); if (!await until(playing, 1200)) return; }
+    window.ANYPLAY.speed = SPEED;
+    var a = info(), t0 = performance.now(), best = 0, top = 0, low = 1;
+    while (performance.now() - t0 < 11000 && !over()) {
+      var k = ['ArrowLeft', 'ArrowRight', ' ', ''][Math.random() * 4 | 0]; if (state() === 'pick') k = ' ';
+      if (k === ' ') { B.tap(' '); await wait(240); } else if (k) { B.down(k); await wait(120 + Math.random() * 260); B.up(k); } else await wait(200);
+      a = info(); best = Math.max(best, a.p); top = Math.max(top, a.s); low = Math.min(low, a.hp);
+    }
+    send({ type: 'luck', luck: { p: best, s: top, hp: low, end: over() ? state() : '', secs: Math.round((performance.now() - t0) / 1000 * SPEED) } });
   }
   window.addEventListener('load', function () { play().catch(function (e) { log('tester stopped: ' + (e && e.message)); }).then(function () { send({ type: 'done' }); }); });
 }
@@ -320,16 +368,32 @@ export function dull(x) {
   return out;
 }
 
+// 웹 화면 틀에서 그대로 온 색. 이 색이 여럿이면 누가 봐도 AI가 만든 화면이 된다
+const STOCK = '0f172a 1e293b 334155 475569 64748b 94a3b8 e2e8f0 f8fafc 111827 1f2937 f59e0b fbbf24 facc15 ef4444 f97316 10b981 22c55e 14b8a6 06b6d4 3b82f6 6366f1 8b5cf6 a855f7 ec4899'.split(' ');
+export function styleCheck(code) {
+  const out = [], low = code.toLowerCase(), used = STOCK.filter(c => low.includes('#' + c));
+  if (used.length > 2) out.push('The colors are the stock web palette that every AI page uses (#' + used.slice(0, 5).join(', #') + '). Replace every one of them with colors mixed for this place, starting from the order\'s style.colors');
+  if (/shadowBlur\s*=\s*[1-9]/.test(code)) out.push('Neon glow (shadowBlur) is used. Use a flat color and a dark outline instead');
+  return out;
+}
+
 export async function runSolo(make, three) {
   const [out, still] = await Promise.all([runTest(make('bot'), three, 42000), runTest(make('idle'), three, 42000)]);
-  const a = out.sum, b = still.sum;
+  const a = out.sum, b = still.sum, c = still.luck;
+  out.look = [...(out.look || []), ...styleCheck(make('bot'))];
   if (a && b) {
     const say = x => `${x.end ? (x.end === 'win' ? 'won' : 'lost') + ' at ' + x.secs + 's' : 'still alive after ' + x.secs + 's'}, progress ${Math.round(x.p * 100)}%, score +${x.s}, lowest hp ${Math.round(x.hp * 100)}%`;
     out.log.push('GOOD PLAYER (잘하는 사람): ' + say(a), 'IDLE PLAYER (가만히 있는 사람): ' + say(b));
     if (b.end === 'win' || (b.end !== 'lose' && b.p > .04 && b.p >= a.p * .8 && b.s >= a.s * .8)) out.push('Doing nothing gets as far as playing well. The player\'s choices must decide the result: idle play has to lose');
     else if (!a.end && a.p <= .005 && a.s <= 0) out.push('In ' + a.secs + ' seconds of play neither the score nor the goal moved. The main loop does not work, or GAME.bot() / GAME.info() do not match the game');
     if (b.end !== 'lose') out.log.push('DULL: an idle player does not lose within ' + b.secs + 's');
-    out.dull = dull(a); out.log.push(...out.dull.map(x => 'DULL: ' + x));
+    out.dull = dull(a);
+    if (c && (c.secs > 3 || c.end === 'win')) {
+      out.log.push('RANDOM PLAYER (아무거나 누르는 사람): ' + say(c));
+      const rate = x => (x.p > .01 || a.p > .01 ? x.p : x.s) / Math.max(4, x.secs);
+      if (c.end === 'win' || (c.end !== 'lose' && c.secs > 7 && rate(a) > 0 && rate(c) > rate(a) * .75)) out.dull.unshift('LUCK: pressing random keys does about as well as playing well (' + say(c) + '). The right choice must be readable on the screen before the player decides, and a wrong choice must cost more');
+    }
+    out.log.push(...out.look.map(x => 'LOOK: ' + x)); out.log.push(...out.dull.map(x => 'DULL: ' + x));
     out.log.push('Events per 10s: ' + Array.from({ length: Math.ceil(a.secs / 10) }, (_, i) => a.marks.filter(m => m[0] >= i * 10 && m[0] < i * 10 + 10).length).join(', '));
   }
   still.filter(x => !out.includes(x)).slice(0, 2).forEach(x => out.push(x));

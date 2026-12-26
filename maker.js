@@ -7,9 +7,12 @@ const FIRST = 170000;
 
 const sleep = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
 
+// 아무 키나 눌러도 이기는 찍기 게임인가
+const luck = v => (v.errors.dull || []).some(x => x.startsWith('LUCK'));
+
 // 큰 값이 좋은 버전. 오류 없는 게임이 항상 먼저고, 그다음이 평가 점수다.
 export function rank(v) {
-  return (v.errors.length ? 0 : v.errors.untested ? 30 : 100) - v.errors.length + (v.judge ? v.judge.total - (v.judge.bug ? 5 : 0) - (v.judge.asked === false ? 20 : 0) : 0) - 1.5 * (v.errors.dull?.length || 0);
+  return (v.errors.length ? 0 : v.errors.untested ? 30 : 100) - v.errors.length + (v.judge ? v.judge.total - (v.judge.bug ? 5 : 0) - (v.judge.asked === false ? 20 : 0) : 0) - 1.5 * (v.errors.dull?.length || 0) - (v.errors.look?.length || 0) - (luck(v) ? 4 : 0);
 }
 const untested = () => Object.assign([], { log: [], shots: [], untested: true });
 const passed = v => !v.errors.length && !!v.judge?.pass;
@@ -73,9 +76,9 @@ export async function makeGame({ plan, idea, team, api, test, say = () => {}, sp
   const first = best.judge?.total ?? null;
   // 키트 없이 만든 게임은 통과했어도 한 번은 직접 해 본 기록을 보고 더 재밌게 고친다
   const solo = !plan.kit, memos = [];
-  const enough = v => passed(v) && (!solo || (rounds > 0 || v.judge.total >= 38) && (v.errors.dull?.length || 0) < 2);
+  const enough = v => passed(v) && (!solo || (rounds > 0 || v.judge.total >= 38) && (v.errors.dull?.length || 0) < 2 && !v.errors.look?.length && !luck(v));
   while (!enough(best) && misses < 3 && used() < STOP && left() > (solo ? 62000 : 20000)) {
-    const problems = [...best.errors, ...(best.errors.dull || []).slice(0, 4), ...best.reviews, ...(best.judge?.problems || [])].slice(0, 10);
+    const problems = [...best.errors, ...(best.errors.dull || []).slice(0, 4), ...(best.errors.look || []).slice(0, 4), ...best.reviews, ...(best.judge?.problems || [])].slice(0, 12);
     if (!problems.length && !solo) break;
     rounds++;
     if (solo) say('improve', rounds, memos.at(-1)); else say('fix', best.errors.length ? null : best.judge?.total);
