@@ -449,7 +449,14 @@ function explainGame(g) {
   setTimeout(next, 45000);
 }
 
+// 한 번에 게임 하나만 만든다. 같은 주문이 34초 차이로 두 번 만들어진 적이 있다. 무료 사용량이 두 배로 든다
+let making = false;
 async function startCreate(idea, id, auto) {
+  if (making) return toast(t('planning'));
+  making = true;
+  try { await create(idea, id, auto); } finally { making = false; }
+}
+async function create(idea, id, auto) {
   idea = (idea || '').trim();
   if (!idea) { toast(t('needIdea')); $('#idea').focus(); return; }
   openSheet(`<h3>${t('planning')}</h3><p class="d">${t('planningD')}</p>`);
@@ -470,9 +477,10 @@ async function startCreate(idea, id, auto) {
   openSheet(planHtml(plan));
   $('#rePlan').onclick = () => startCreate(idea, id);
   $('#doBuild').onclick = async () => {
-    closeSheet();
+    if (making) return;
+    making = true; closeSheet();
     try { const g = await buildGame(plan, idea, id, crew); $('#idea').value = ''; openGame(g); }
-    catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); }
+    catch (e) { toast(t('buildFail') + e.message.slice(0, 60)); } finally { making = false; }
   };
   $$('#sheet [data-lv]').forEach(c => c.onclick = () => {
     $$('#sheet [data-lv]').forEach(x => x.classList.toggle('on', x === c));
